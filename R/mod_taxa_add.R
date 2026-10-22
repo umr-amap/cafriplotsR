@@ -1551,6 +1551,18 @@ mod_taxa_add_server <- function(id, pool, pool_main = NULL, has_write_permission
                 class = "text-muted",
                 i18n()$t("These taxa share the accepted name of the taxon you just added, in at least one backbone. Select those you want to set as synonyms of this new entry.")
               ),
+              shiny::div(
+                style = "margin-bottom: 6px;",
+                shiny::actionLink(
+                  ns("btn_select_all_backbone_synonyms"),
+                  i18n()$t("Select all")
+                ),
+                " | ",
+                shiny::actionLink(
+                  ns("btn_deselect_all_backbone_synonyms"),
+                  i18n()$t("Deselect all")
+                )
+              ),
               shiny::checkboxGroupInput(
                 ns("backbone_synonym_ids"),
                 label = NULL,
@@ -1982,6 +1994,22 @@ mod_taxa_add_server <- function(id, pool, pool_main = NULL, has_write_permission
           )
         })
       }, message = i18n()$t("Setting synonym relationship..."))
+    })
+
+    # Backbone-suggested: tick or untick every candidate at once
+    shiny::observeEvent(input$btn_select_all_backbone_synonyms, {
+      shiny::req(rv$backbone_synonymy_candidates)
+      shiny::updateCheckboxGroupInput(
+        session, "backbone_synonym_ids",
+        selected = as.character(rv$backbone_synonymy_candidates$idtax_n)
+      )
+    })
+
+    shiny::observeEvent(input$btn_deselect_all_backbone_synonyms, {
+      shiny::updateCheckboxGroupInput(
+        session, "backbone_synonym_ids",
+        selected = character(0)
+      )
     })
 
     # Backbone-suggested: set all selected as synonyms of the new taxon
