@@ -73,6 +73,8 @@
 
 ### New Features
 
+* **Select or deselect every backbone-suggested synonymy at once** (`R/mod_taxa_add.R`) - in `launch_taxo_backbone_app()`, step 5 of adding a taxon now has *Select all* / *Deselect all* links above the "Synonymies suggested by the backbones" checkboxes, so a long list of candidates (e.g. the *Monechma* names sunk into *Justicia*) no longer has to be ticked one by one
+
 * **Recruits are identified by the tag written in the field, so `22.10` is no longer `22.1`** - field teams tag a recruit off its nearest stem (`22.1` ... `22.9`, `22.10`, `22.11`), either per parent stem or with a plot-wide counter. As numbers `22.10 = 22.1`, so the tenth recruit was either merged with the first or dropped as its duplicate: in `alpicam001` `22.10` and `22.20` never reached the database, and in `dengdeng001` recruits #10 and #20 sit under `.1`/`.2` tags. The new `data_individuals.tag_label` column (see Infrastructure) carries the label; `tag` keeps the numeric value for sorting
   - `launch_feature_wizard()`: the census split, recruit insert, measurement and multi-stem steps match on `plot + tag_label`, falling back to `tag` for legacy rows. The multi-stem "change group tag" field is now text, so a recruit such as `22.10` can be a parent
   - `launch_import_wizard()`: text tags are kept as labels through validation and written to `tag_label`; multi-stem parents and the feature linkage are resolved on the label

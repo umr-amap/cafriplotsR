@@ -11444,6 +11444,14 @@
     {
       "en": "Showing the %d best of %d suggestions. Raise the minimum similarity to narrow the list.",
       "fr": "Affichage des %d meilleures suggestions sur %d. Montez la similarité minimale pour resserrer la liste."
+    },
+    {
+      "en": "Select all",
+      "fr": "Tout sélectionner"
+    },
+    {
+      "en": "Deselect all",
+      "fr": "Tout désélectionner"
     }
   ]
 }
