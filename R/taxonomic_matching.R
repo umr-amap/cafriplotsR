@@ -661,7 +661,7 @@ match_taxonomic_names <- function(names,
       LIMIT {max_matches}
     ", search_name = parsed$full_name_no_auth, max_matches = max_matches, .con = con)
 
-    result <- func_try_fetch(con = con, sql = sql)
+    result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
     if (nrow(result) > 0) {
       result <- result %>%
@@ -697,7 +697,7 @@ match_taxonomic_names <- function(names,
       LIMIT {max_matches}
     ", search_name = parsed$full_name_no_auth, max_matches = max_matches, .con = con)
 
-    result <- func_try_fetch(con = con, sql = sql)
+    result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
     if (nrow(result) > 0) {
       result <- result %>%
@@ -732,7 +732,7 @@ match_taxonomic_names <- function(names,
       LIMIT {max_matches}
     ", search_name = parsed$full_name_no_auth, max_matches = max_matches, .con = con)
 
-    result <- func_try_fetch(con = con, sql = sql)
+    result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
     if (nrow(result) > 0) {
       result <- result %>%
@@ -821,7 +821,7 @@ match_taxonomic_names <- function(names,
   ", search_full = search_full, search_plain = search_plain,
      max_matches = max_matches, .con = con)
 
-  result <- func_try_fetch(con = con, sql = sql)
+  result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
   if (nrow(result) > 0) {
     result <- result %>%
@@ -859,7 +859,7 @@ match_taxonomic_names <- function(names,
     LIMIT 10
   ", genus_search = parsed$genus, min_sim = min_similarity, .con = con)
 
-  matching_genera <- func_try_fetch(con = con, sql = sql_genus)
+  matching_genera <- func_try_fetch(con = con, sql = sql_genus, verbose = FALSE)
 
   if (nrow(matching_genera) == 0) {
     return(tibble())
@@ -941,7 +941,7 @@ match_taxonomic_names <- function(names,
   ", search_plain = search_plain, genera_list = genera_list,
      min_sim = min_similarity, max_matches = max_matches, .con = con)
 
-  result <- func_try_fetch(con = con, sql = sql_species)
+  result <- func_try_fetch(con = con, sql = sql_species, verbose = FALSE)
 
   if (nrow(result) > 0) {
     result <- result %>%
@@ -984,7 +984,7 @@ match_taxonomic_names <- function(names,
     ", search_name = parsed$full_name_no_auth, min_sim = min_similarity,
        max_matches = max_matches, .con = con)
 
-    result <- func_try_fetch(con = con, sql = sql)
+    result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
     if (nrow(result) > 0) {
       result <- result %>%
@@ -1020,7 +1020,7 @@ match_taxonomic_names <- function(names,
     ", search_name = parsed$full_name_no_auth, min_sim = min_similarity,
        max_matches = max_matches, .con = con)
 
-    result <- func_try_fetch(con = con, sql = sql)
+    result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
     if (nrow(result) > 0) {
       result <- result %>%
@@ -1057,7 +1057,7 @@ match_taxonomic_names <- function(names,
        max_matches = max_matches, .con = con)
 
     result <- tryCatch({
-      func_try_fetch(con = con, sql = sql)
+      func_try_fetch(con = con, sql = sql, verbose = FALSE)
     }, error = function(e) {
       # If tax_order column doesn't exist, return empty tibble
       tibble()
@@ -1150,7 +1150,7 @@ match_taxonomic_names <- function(names,
   ", search_plain = search_plain, min_sim = min_similarity,
      max_matches = max_matches, .con = con)
 
-  result <- func_try_fetch(con = con, sql = sql)
+  result <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
   if (nrow(result) > 0) {
     result <- result %>%
@@ -1206,7 +1206,7 @@ match_taxonomic_names <- function(names,
       WHERE idtax_n IN ({synonym_ids*})
     ", synonym_ids = synonym_ids, .con = con)
 
-    accepted_names <- func_try_fetch(con = con, sql = sql)
+    accepted_names <- func_try_fetch(con = con, sql = sql, verbose = FALSE)
 
     matches <- matches %>%
       left_join(accepted_names, by = c("idtax_good_n" = "idtax_n"))
