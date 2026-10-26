@@ -3125,7 +3125,7 @@ update_dico_name <- function(genus_searched = NULL,
 
     if(Q) {
 
-      if(add_backup) {
+      if(add_backup && !.taxa_archive_trigger_on(mydb_taxa)) {
 
         query_tax <-
           query_tax %>%
@@ -3220,6 +3220,26 @@ update_dico_name <- function(genus_searched = NULL,
 
 
 
+
+
+#' Does table_taxa archive its own changes?
+#'
+#' TRUE once inst/migrations/table_taxa_archive_trigger.R is installed: every
+#' update and delete is then written to followup_updates_table_taxa by the
+#' database, and a caller archiving as well would archive it twice.
+#'
+#' @param con Taxa database connection.
+#' @return Logical.
+#' @keywords internal
+#' @noRd
+.taxa_archive_trigger_on <- function(con) {
+  isTRUE(tryCatch(
+    DBI::dbGetQuery(con, "
+      SELECT EXISTS (SELECT 1 FROM pg_trigger
+                     WHERE tgrelid = to_regclass('public.table_taxa')
+                       AND tgname = 'table_taxa_archive' AND tgenabled <> 'D') AS on_")$on_,
+    error = function(e) FALSE))
+}
 
 
 #' Update diconame data based on id of taxa
@@ -3328,7 +3348,7 @@ update_dico_name_batch <- function(new_data,
 
         all_id_match <- dplyr::pull(dplyr::select(matches, id))
 
-        if(add_backup) {
+        if(add_backup && !.taxa_archive_trigger_on(mydb_taxa)) {
 
           quo_var_id <- rlang::parse_expr(quo_name(rlang::enquo(id_db)))
 

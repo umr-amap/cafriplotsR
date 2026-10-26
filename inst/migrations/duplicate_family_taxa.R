@@ -608,6 +608,36 @@ merge_duplicate_family_taxa <- function(con_taxa, con_main = NULL,
         "UPDATE table_taxa SET idtax_good_n = %d
          WHERE idtax_good_n IN (%s) AND idtax_n <> %d", keeper, ids, keeper))
 
+      # taxa_backbone_link allows one preferred link per (taxon, backbone)
+      # through a partial unique index, which .dupfam_unique_key() cannot see
+      # (it reads constraints). A duplicate's preferred link stays,
+      # unpreferred, where the keeper or a lower duplicate already has one;
+      # an exact link a lower duplicate also holds is dropped.
+      if (DBI::dbExistsTable(con, "taxa_backbone_link")) {
+        DBI::dbExecute(con, sprintf(
+          "DELETE FROM taxa_backbone_link d
+           WHERE d.idtax_n IN (%s)
+             AND NOT EXISTS (SELECT 1 FROM taxa_backbone_link k
+                             WHERE k.idtax_n = %d AND k.id_backbone = d.id_backbone
+                               AND k.external_id = d.external_id)
+             AND EXISTS (SELECT 1 FROM taxa_backbone_link o
+                         WHERE o.idtax_n IN (%s) AND o.idtax_n < d.idtax_n
+                           AND o.id_backbone = d.id_backbone
+                           AND o.external_id = d.external_id)",
+          ids, keeper, ids))
+        DBI::dbExecute(con, sprintf(
+          "UPDATE taxa_backbone_link d SET is_preferred = false
+           WHERE d.idtax_n IN (%s) AND d.is_preferred
+             AND (EXISTS (SELECT 1 FROM taxa_backbone_link k
+                          WHERE k.idtax_n = %d AND k.id_backbone = d.id_backbone
+                            AND k.is_preferred)
+                  OR EXISTS (SELECT 1 FROM taxa_backbone_link o
+                             WHERE o.idtax_n IN (%s) AND o.idtax_n < d.idtax_n
+                               AND o.id_backbone = d.id_backbone
+                               AND o.is_preferred))",
+          ids, keeper, ids))
+      }
+
       n_fk <- 0L
       for (i in seq_len(nrow(fks))) {
         tbl <- DBI::dbQuoteIdentifier(con, fks$tbl[i])
@@ -637,8 +667,14 @@ merge_duplicate_family_taxa <- function(con_taxa, con_main = NULL,
           "UPDATE %s SET %s = %d WHERE %s IN (%s)", tbl, col, keeper, col, ids))
       }
 
+      # read by the table_taxa archive trigger (table_taxa_archive_trigger.R)
+      DBI::dbGetQuery(con, "SELECT set_config('cafriplots.taxa_modif', 'taxa cleanup', true)")
+      DBI::dbWriteTable(con, "taxa_merge_map",
+                        data.frame(from_id = as.integer(plan$dupes), to_id = as.integer(keeper)),
+                        temporary = TRUE, overwrite = TRUE, row.names = FALSE)
       n_del <- DBI::dbExecute(con, sprintf(
         "DELETE FROM table_taxa WHERE idtax_n IN (%s)", ids))
+      DBI::dbExecute(con, "DROP TABLE taxa_merge_map")
 
       DBI::dbCommit(con)
       cli::cli_alert_success(
