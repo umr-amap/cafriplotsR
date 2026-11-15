@@ -1195,8 +1195,25 @@ query_individual_features <- function(
   census_strategy <- match.arg(census_strategy)
   issues <- match.arg(issues)
   backbone <- .validate_backbone(backbone)
+
+  individual_ids <- .validate_id_vector(individual_ids, "individual_ids",
+                                        id_column = "id_n")
+  trait_ids <- .validate_id_vector(trait_ids, "trait_ids",
+                                   id_column = "id_trait")
+  id_trait_measures <- .validate_id_vector(id_trait_measures,
+                                           "id_trait_measures",
+                                           id_column = "id_trait_measures")
+
+  for (arg in c("individual_ids", "trait_ids", "id_trait_measures")) {
+    value <- get(arg)
+    if (!is.null(value) && length(value) == 0) {
+      cli::cli_alert_warning("{.arg {arg}} is empty: nothing to query")
+      return(dplyr::tibble())
+    }
+  }
+
   if (is.null(con)) con <- call.mydb()
-  
+
   # Check incompatible parameter combination
   if (include_metadata && format == "wide") {
     cli::cli_alert_warning(
@@ -1287,6 +1304,87 @@ query_individual_features <- function(
   
   cli::cli_alert_success("Query completed: {nrow(raw_data)} measurement(s)")
   return(result)
+}
+
+
+#' Validate a vector of database IDs
+#'
+#' Checks that an ID argument is a vector of whole numbers before it is
+#' interpolated into SQL. A data frame holding \code{id_column} is reduced to
+#' that column (with a message); any other data frame or list is rejected, as
+#' are values that cannot be read as whole numbers. Missing values are dropped
+#' with a warning and duplicates are removed.
+#'
+#' @param x The value passed by the user (or \code{NULL}).
+#' @param arg Character. Argument name, used in messages.
+#' @param id_column Character. Column to extract when \code{x} is a data frame.
+#'
+#' @return \code{NULL} if \code{x} is \code{NULL}, otherwise a unique integer
+#'   vector (possibly of length 0).
+#' @keywords internal
+#' @noRd
+.validate_id_vector <- function(x, arg, id_column = NULL) {
+  if (is.null(x)) return(NULL)
+
+  if (is.data.frame(x)) {
+    if (!is.null(id_column) && id_column %in% names(x)) {
+      cli::cli_alert_info(
+        "{.arg {arg}} is a data frame: using its {.field {id_column}} column"
+      )
+      x <- x[[id_column]]
+    } else {
+      cli::cli_abort(c(
+        "{.arg {arg}} must be a vector of IDs, not a data frame.",
+        "i" = "Pass a single column, e.g. {.code df${id_column}}.",
+        "i" = "Columns found: {.field {names(x)}}"
+      ))
+    }
+  }
+
+  if (is.list(x) || is.factor(x) || !is.atomic(x)) {
+    cli::cli_abort(c(
+      "{.arg {arg}} must be an atomic vector of IDs.",
+      "x" = "Got an object of class {.cls {class(x)}}."
+    ))
+  }
+
+  if (is.logical(x) && all(is.na(x))) x <- as.integer(x)
+
+  if (is.character(x)) {
+    num <- suppressWarnings(as.numeric(trimws(x)))
+    bad <- unique(x[!is.na(x) & is.na(num)])
+    if (length(bad) > 0) {
+      cli::cli_abort(c(
+        "{.arg {arg}} must contain numeric IDs.",
+        "x" = "{length(bad)} non-numeric value{?s}: {.val {utils::head(bad, 5)}}{if (length(bad) > 5) ' ...' else ''}",
+        "i" = "Did you pass names (e.g. plot names) instead of IDs?"
+      ))
+    }
+    x <- num
+  }
+
+  if (!is.numeric(x)) {
+    cli::cli_abort(c(
+      "{.arg {arg}} must contain numeric IDs.",
+      "x" = "Got a vector of type {.cls {typeof(x)}}."
+    ))
+  }
+
+  n_na <- sum(is.na(x))
+  if (n_na > 0) {
+    cli::cli_alert_warning("Dropping {n_na} missing value{?s} from {.arg {arg}}")
+    x <- x[!is.na(x)]
+  }
+
+  not_whole <- unique(x[!is.finite(x) | x != round(x)])
+  if (length(not_whole) > 0) {
+    cli::cli_abort(c(
+      "{.arg {arg}} must contain whole-number IDs.",
+      "x" = "Invalid value{?s}: {.val {utils::head(not_whole, 5)}}"
+    ))
+  }
+
+  unique(as.integer(x))
 }
 
 
