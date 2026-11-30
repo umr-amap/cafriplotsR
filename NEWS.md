@@ -2,6 +2,13 @@
 
 ### Breaking Changes
 
+* **`safe_delete_individuals()` and `safe_delete_plot()` refuse to leave an individual pointing at a deleted one** (`R/safe_delete_individuals.R`, `R/safe_delete_plot.R`) - `stem_grouping` holds the `id_n` of the main stem, and nothing checked it, so deleting a main stem left its secondary stems naming an individual that no longer existed. With small trees now linked to trees of the 1 ha plot, the stem left behind can be in another plot
+  - New argument `linked_individuals = c("stop", "detach")`. The default refuses and lists them; `"detach"` keeps them, clears the link, and returns them in `summary$detached`. A dry run reports them either way
+  - The links are cleared in one transaction before anything is deleted, and the number of rows changed is checked, because row-level security can hide a row from an `UPDATE` without an error
+  - In `safe_delete_plot()` it is independent of `child_plots`: detaching a child plot does not detach its stems. `id_n_previous` is followed too once the column exists
+
+* **`process_stems()` concatenates within a plot** (`R/functions_manip_db.R`) - used by `query_plots(concatenate_stem = TRUE)`. Stems of two plots linked by `stem_grouping` are no longer merged into one row. A group whose main stem is not in the result takes the `id_n` of its first stem, not that of the absent main stem
+
 * **Tags are returned as text labels by the OpenForis processors and the import paths** (`R/openforis_processing.R`, `R/openforis_new_plot_processing.R`, `R/openforis_small_tree_processing.R`, `R/import_individuals_validation.R`) - `process_openforis_census()`, `process_openforis_new_plot()` and `process_openforis_small_trees()` now return `tag` (and `multi_tiges_id`, `group_tag`) as character - `"22.10"`, not `22.1`. `.generate_sequential_tags()` keeps a text tag column as text. Code that does arithmetic on these columns should go through `.tag_numeric()`; sorting should use `.tag_order()` or `.plot_tag_order()`, since `sort()` on labels puts `"22.10"` before `"22.2"`
 
 * **`get_database_fk()` removed** - superseded by `draw_database_structure()` in `inst/scripts/draw_database_structure.R`, which is a script rather than an exported function: `source(system.file("scripts", "draw_database_structure.R", package = "CafriplotsR"))`, then `draw_database_structure(include = CORE_TABLES)` for the equivalent overview. The outdated `man/figures/mydb_structure.png` was removed with it
@@ -72,6 +79,13 @@
 * **Growth form traits consolidated** — collapsed 7 branching `growth_form_level_*` traits (ids 42–47) into 3 flat traits: `growth_form_level_1` (unchanged, id=41), `growth_form_level_2` (id=120), `growth_form_level_3` (id=121). The previous design encoded hierarchy branches in trait names, unnecessarily multiplying trait definitions. Migration script: `migrate_growth_form_traits.R`. Affected rows: 31,664 + 14,700 in `taxa_traits_measures`; 410 + 748 in `data_traits_measures`.
 
 ### New Features
+
+* **Small stems can be linked to a tree of the plot theirs is nested in** (`R/main_stem_parent_link.R`, `R/import_individuals_validation.R`, `R/import_individuals_with_transactions.R`, `R/import_column_mapping.R`) - a small-tree plot (2 <= D < 10 cm) holds secondary stems of trees whose main stem is tagged in the 1 ha plot. `multi_tiges_id` could not say so: it names a tag of the stem's own plot, and both plots number their tags from 1
+  - New import column `main_stem_parent_tag`, always read as a tag of the **parent** plot. It is not a database column: the import resolves it to `stem_grouping`. Offered by `launch_import_wizard()` where the plot hierarchy exists, and by the individuals template
+  - Every stem of a multi-stem group points at the 1 ha stem, not at the leader of its small-tree group; a tag naming a secondary stem of the 1 ha plot leads to its main stem. `stem_grouping` never chains
+  - Validation refuses a tag that is absent, used twice, or in a parent plot the account cannot read, and groups naming different trees. Another quadrat, another accepted taxon, a main stem below 10 cm or recorded dead are warnings to review
+  - `process_openforis_small_trees()` fills it from comments reading `Tige principale N` and nothing else, and lists the comments that mention a main stem without a readable tag
+  - Design and what remains to be done for stems crossing 10 cm: `inst/docs/design_note_nested_inventories.md`
 
 * **Select or deselect every backbone-suggested synonymy at once** (`R/mod_taxa_add.R`) - in `launch_taxo_backbone_app()`, step 5 of adding a taxon now has *Select all* / *Deselect all* links above the "Synonymies suggested by the backbones" checkboxes, so a long list of candidates (e.g. the *Monechma* names sunk into *Justicia*) no longer has to be ticked one by one
 
@@ -384,6 +398,8 @@
   - Choosing a Tropicos row no longer discards the backbone identifiers: they identify the same name whichever source filled the form, and step 4 lists them before anything is written
 
 ### Bug Fixes
+
+* **`safe_delete_individuals()` failed on individuals without measurements** (`R/safe_delete_individuals.R`) - the count of measurement features was only set when measurements existed, and was read either way
 
 * **`query_plots(traits_to_genera = TRUE)`: `taxa_sd_wood_density` keeps the observed SD of the taxon** (`R/functions_manip_db.R`) - the BIOMASS `sd_10` default (species 0.0708, genus 0.0941, family 0.1234) overwrote the SD computed from the database for every species- and genus-level stem, whatever the number of measures: *Xylopia aethiopica*, 14 values and an observed SD of about 0.10, got 0.0708 like a species measured once. The observed SD is now kept when it is based on at least 10 values (the threshold `sd_10` is itself defined on) and was computed at the same taxonomic level as the mean; otherwise the BIOMASS default for that level is used. `source_taxa_sd_wood_density` now records which (`observed_species`, `observed_genus`, `biomass_default_species`, ...). `taxa_sd_wood_density_plot_level` no longer leaks into the output (a missing `-` in a `select()`)
 
