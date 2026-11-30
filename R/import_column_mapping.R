@@ -387,6 +387,10 @@
       description = "Multi-stem identifier for trees with multiple stems (optional). Links secondary stems to the main individual by referencing the main stem's tag.",
       category = "Identification"
     ),
+    main_stem_parent_tag = list(
+      description = "For a plot nested in another one (small trees in a 1 ha plot): tag, in the PARENT plot, of the main stem (optional). Leave empty when the main stem is in the same plot; use multi_tiges_id for that.",
+      category = "Identification"
+    ),
 
     # --- Additional columns for query output documentation ---
 
@@ -789,6 +793,13 @@ get_import_column_routing <- function(table_type = "plots", con = NULL) {
 
     # Get base routing config
     base_config <- get_column_routing(table_type, con)
+
+    # A staging column of the import only, so it is not in get_table_columns():
+    # the update paths read that list, and data_individuals has no such column
+    if (table_type == "individuals" && .has_plot_hierarchy(con)) {
+      base_config$direct_columns <- union(base_config$direct_columns,
+                                          "main_stem_parent_tag")
+    }
 
     # Set required and recommended columns based on table type
     if (table_type == "individuals") {

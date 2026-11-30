@@ -236,9 +236,12 @@
 #'     original_tax_name, idtax_n, tax_appendix, herbarium_nbe_char,
 #'     herbarium_nbe_type, position_x, position_y, multi_stem,
 #'     number_multi_stem, multi_tiges_id (tag of the main stem, NA for the main
-#'     stem itself). The two position columns are part of the form but the
-#'     small-tree protocol does not map stems, so in practice they arrive
-#'     empty. \code{herbarium_nbe_char} is repeated on every individual
+#'     stem itself), and, when a comment states it (\code{"Tige principale :
+#'     258"}), main_stem_parent_tag: the tag of the main stem in the
+#'     \strong{parent} plot, for a stem of a tree tagged there. The two
+#'     position columns are part of the form but not filled in it: the positions
+#'     of small trees are estimated separately and imported from another source,
+#'     so here they arrive empty. \code{herbarium_nbe_char} is repeated on every individual
 #'     identified as the species of a voucher, while \code{herbarium_nbe_type}
 #'     names each specimen once, on the individual it was collected from.
 #'     \code{idtax_n} is copied from the OpenForis \code{species_code}
@@ -761,6 +764,33 @@ process_openforis_small_trees <- function(data_dir = NULL,
     cli::cli_alert_warning("No measurements extracted")
   }
 
+  # ---- Main stems tagged in the parent plot ----
+  # The form has no field for them: they are written in the comment, which
+  # stays an observation as well.
+  main_stem_tag <- if ("comment" %in% names(trees)) {
+    .extract_main_stem_tag(trees$comment)
+  } else {
+    rep(NA_character_, nrow(trees))
+  }
+  if (any(!is.na(main_stem_tag))) {
+    individuals$main_stem_parent_tag <- main_stem_tag[stem_idx]
+    cli::cli_alert_info(paste(
+      "{sum(!is.na(main_stem_tag))} stem{?s} belong{?s/} to a tree of the parent",
+      "plot ({.field main_stem_parent_tag}, read from the comment)"
+    ))
+  }
+  if ("comment" %in% names(trees)) {
+    unread <- is.na(main_stem_tag) &
+      grepl("tige\\s+principale", trees$comment, ignore.case = TRUE)
+    if (any(unread)) {
+      unread_text <- sprintf("%s tag %s: %s", trees$plot_name[unread],
+                             trees$tag[unread], trees$comment[unread])
+      cli::cli_alert_warning(
+        "{sum(unread)} comment{?s} mention{?s/} a main stem without a readable tag: {.val {unread_text}}"
+      )
+    }
+  }
+
   # ---- Multi-stem grouping ----
   # Grouping takes the next tags of the same plot. It runs per quadrat, so the
   # last stem of one quadrat cannot be swept into a group opened at the end of
@@ -879,6 +909,7 @@ process_openforis_small_trees <- function(data_dir = NULL,
     } else 0L,
     n_duplicated_stems = if (!is.null(duplicated_stems)) nrow(duplicated_stems) else 0L,
     n_oversized_stems = if (!is.null(oversized_stems)) nrow(oversized_stems) else 0L,
+    n_main_stem_in_parent = sum(!is.na(main_stem_tag)),
     trait_names = if (nrow(measurements) > 0) unique(measurements$trait_name) else character(0)
   )
 

@@ -86,6 +86,12 @@
       "stem letter", "stem_letter", "stemletter",
       "multi tige", "multi_tige", "tige",
       "stem", "stem identifier", "stem_identifier"
+    ),
+
+    # Tag of the main stem in the parent plot (optional, nested plots)
+    main_stem_parent_tag = c(
+      "main_stem_1ha", "main_stem_tag_1ha", "tag_main_stem_parent",
+      "tag_tige_principale_1ha", "tige_principale_1ha"
     )
   )
 }
@@ -548,7 +554,8 @@ map_individual_columns <- function(data = NULL,
   # Define core individual columns
   core_individual_cols <- c(
     "plot_name", "tag", "idtax_n", "original_tax_name",
-    "herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id"
+    "herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id",
+    "main_stem_parent_tag"
   )
 
   individuals_mapping <- .map_sheet_columns(
@@ -653,7 +660,8 @@ map_individual_columns <- function(data = NULL,
 
   # Individual columns
   core_individual_cols <- c("plot_name", "tag", "idtax_n", "original_tax_name",
-                           "herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id")
+                           "herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id",
+                           "main_stem_parent_tag")
   individual_synonyms <- .get_individual_column_synonyms()
 
   # Trait columns
@@ -1072,7 +1080,8 @@ map_individual_columns <- function(data = NULL,
   # Prepare individual columns table
   individual_cols <- data.frame(
     column_name = c("plot_name", "tag", "idtax_n", "original_tax_name",
-                    "herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id"),
+                    "herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id",
+                    "main_stem_parent_tag"),
     description = c(
       "Plot identifier (required)",
       "Tree tag/number (optional - auto-generated if missing)",
@@ -1080,7 +1089,8 @@ map_individual_columns <- function(data = NULL,
       "Original taxonomic name (required)",
       "Herbarium type specimen reference",
       "Herbarium specimen code/number",
-      "Multi-stem identifier"
+      "Multi-stem identifier",
+      "Tag of the main stem in the parent plot (nested plots)"
     ),
     stringsAsFactors = FALSE
   )

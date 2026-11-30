@@ -32,7 +32,8 @@
 #'
 #' **Sheet 1: "individuals"** (Core individual data)
 #' - Mandatory columns: plot_name, tag, idtax_n, original_tax_name
-#' - Optional columns: herbarium_nbe_type, herbarium_nbe_char, multi_tiges_id
+#' - Optional columns: herbarium_nbe_type, herbarium_nbe_char, multi_tiges_id,
+#'   main_stem_parent_tag
 #' - Method-specific requirements apply
 #'
 #' **Sheet 2: "features"** (Optional individual traits)
@@ -167,20 +168,23 @@ get_individual_template <- function(method = NULL,
 
   # Optional columns
   optional_columns <- dplyr::tibble(
-    column_name = c("herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id"),
-    data_type = c("character", "character", "character"),
-    required = c(FALSE, FALSE, FALSE),
+    column_name = c("herbarium_nbe_type", "herbarium_nbe_char", "multi_tiges_id",
+                    "main_stem_parent_tag"),
+    data_type = c("character", "character", "character", "character"),
+    required = c(FALSE, FALSE, FALSE, FALSE),
     description = c(
       "Herbarium specimen reference type (if specimen exists)",
       "Herbarium specimen reference code/number",
-      "Multi-stem identifier (for trees with multiple stems)"
+      "Multi-stem identifier (for trees with multiple stems)",
+      "Tag of the main stem in the parent plot (for plots nested in another one)"
     ),
     validation = c(
       "Optional, free text",
       "Optional, free text",
-      "Optional, links multiple stems of same individual. It indicates the tag of the individual to which it is a secondary stem"
+      "Optional, links multiple stems of same individual. It indicates the tag of the individual to which it is a secondary stem",
+      "Optional, must be a tag of the parent plot. Use multi_tiges_id when the main stem is in the same plot"
     ),
-    example = c("IRD plot 4181", "Lejoly 485", "11")
+    example = c("IRD plot 4181", "Lejoly 485", "11", "")
   )
 
   # Combine

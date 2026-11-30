@@ -54,7 +54,8 @@ The `idtax_n` column must not be empty for any individual.
 
 **Sheet 1: "individuals"** (Core individual data)
 - Mandatory columns: plot_name, tag, idtax_n, original_tax_name
-- Optional columns: herbarium_nbe_type, herbarium_nbe_char, multi_tiges_id
+- Optional columns: herbarium_nbe_type, herbarium_nbe_char, multi_tiges_id,
+  main_stem_parent_tag
 - Method-specific requirements apply
 
 **Sheet 2: "features"** (Optional individual traits)

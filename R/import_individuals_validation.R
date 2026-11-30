@@ -401,6 +401,23 @@ validate_individual_data <- function(individuals_data,
     warnings <- c(warnings, stem_check$warnings)
   }
 
+  # 7b. Main stems in the parent plot (only when the staging column was mapped)
+  if ("main_stem_parent_tag" %in% names(validated_individuals)) {
+    cli::cli_alert_info("Checking main stems in the parent plot...")
+    main_stem_check <- tryCatch(
+      .validate_main_stem_parent(
+        validated_individuals, validated_features, con,
+        con_taxa = tryCatch(call.mydb.taxa(), error = function(e) NULL)
+      ),
+      error = function(e) {
+        message(hdr, " ERROR in .validate_main_stem_parent: ", conditionMessage(e))
+        stop(paste0("[main stem check] ", conditionMessage(e)), call. = FALSE)
+      }
+    )
+    errors <- c(errors, main_stem_check$errors)
+    warnings <- c(warnings, main_stem_check$warnings)
+  }
+
   # 8. Method-specific validation
   if (!is.null(method)) {
     cli::cli_alert_info("Checking method-specific requirements...")

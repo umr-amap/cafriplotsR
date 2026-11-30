@@ -1607,7 +1607,12 @@ aggregate_traits_to_genus <- function(individuals, wd_fam_level) {
 #' Process multiple stems
 #' 
 #' @description
-#' Concatenate multiple stems if requested
+#' Concatenate multiple stems if requested. Stems are concatenated within a
+#' plot: `stem_grouping` may point at a main stem in the plot this one is
+#' nested in (a small stem of a tree of the 1 ha plot), and merging the two
+#' would mix inventories with different diameter thresholds. Stems whose main
+#' stem is not in the same plot, or not in the table, are concatenated together
+#' under the `id_n` of the first of them.
 #' 
 #' @param individuals Data frame of individuals
 #' @param concatenate If TRUE, concatenate multiple stems
@@ -1635,8 +1640,21 @@ process_stems <- function(individuals, concatenate = FALSE) {
     nrow()
   
   if (row_multiple_stems > 0) {
+    plot_col <- intersect(c("id_table_liste_plots_n", "id_liste_plots", "plot_name"),
+                          names(individuals))
+    plot_key <- if (length(plot_col) > 0) {
+      as.character(individuals[[plot_col[1]]])
+    } else {
+      rep("", nrow(individuals))
+    }
+    main <- ifelse(!is.na(individuals$stem_grouping),
+                   individuals$stem_grouping, individuals$id_n)
+    group <- paste(plot_key, main, sep = "\r")
+    main_row <- match(group, paste(plot_key, individuals$id_n, sep = "\r"))
+    first_row <- match(group, group)
+
     individuals <- individuals %>%
-      mutate(id_n = ifelse(!is.na(stem_grouping), stem_grouping, id_n)) %>%
+      mutate(id_n = individuals$id_n[ifelse(is.na(main_row), first_row, main_row)]) %>%
       group_by(id_n) %>%
       summarise(
         across(everything(), ~first(., na_rm = TRUE)),

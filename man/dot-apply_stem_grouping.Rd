@@ -34,6 +34,11 @@ already in the plot — and written in a single UPDATE inside the same
 transaction.
 }
 \details{
+\code{main_stem_parent_tag}, when present, names a tag of the plot this one
+is nested in and takes precedence: the stem, and every stem of its
+multi-stem group, points at the main stem in the parent plot (see
+\code{\link{.resolve_main_stems}}).
+
 Rows whose parent cannot be resolved are left ungrouped and reported;
 \code{\link{validate_individual_data}} flags them as errors beforehand.
 }
