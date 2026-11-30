@@ -18,6 +18,22 @@
 #' - Uses database transaction (rolls back on error)
 #' - Detailed logging of each step
 #'
+#' @section Individuals pointing at the deleted ones:
+#' \code{data_individuals.stem_grouping} holds the \code{id_n} of the main stem,
+#' which may be in another plot: a small tree can be a secondary stem of a tree
+#' of the 1 ha plot its own plot is nested in. \code{id_n_previous}, where the
+#' column exists, holds the \code{id_n} the same stem had before. Deleting the
+#' stem they name would leave them pointing at nothing, and
+#' \code{linked_individuals} decides what happens instead:
+#' \describe{
+#'   \item{\code{"stop"}}{(default) Refuse while any individual outside the
+#'     deletion set points into it, and name them.}
+#'   \item{\code{"detach"}}{Keep them and clear the pointer. They are listed in
+#'     \code{summary$detached}.}
+#' }
+#' A dry run reports them either way. Only individuals this account can read
+#' are seen: run it with access to the nested plots too.
+#'
 #' @param plot_name Character vector. Plot name(s) to delete individuals from
 #' @param individual_ids Integer vector. Specific individual ID(s) to delete (id_n from data_individuals).
 #'   If NULL, deletes ALL individuals in the specified plot(s). Default NULL.
@@ -30,6 +46,9 @@
 #' @param force Logical. If TRUE, skips confirmation prompts. Default FALSE.
 #'   **USE WITH EXTREME CAUTION!**
 #' @param verbose Logical. Show detailed progress? Default TRUE.
+#' @param linked_individuals Character. What to do about individuals outside the
+#'   deletion set whose \code{stem_grouping} or \code{id_n_previous} names a
+#'   deleted one: \code{"stop"} (default) or \code{"detach"}.
 #'
 #' @return List with deletion summary (invisible)
 #'
@@ -61,7 +80,10 @@ safe_delete_individuals <- function(plot_name = NULL,
                                     con = NULL,
                                     dry_run = TRUE,
                                     force = FALSE,
-                                    verbose = TRUE) {
+                                    verbose = TRUE,
+                                    linked_individuals = c("stop", "detach")) {
+
+  linked_individuals <- match.arg(linked_individuals)
 
   # Validate inputs
   if (is.null(plot_name) && is.null(individual_ids)) {
@@ -180,6 +202,7 @@ safe_delete_individuals <- function(plot_name = NULL,
   ", paste(individual_ids_to_delete, collapse = ",")))$n
 
   summary$counts$trait_measurements <- n_trait_measures
+  n_meas_feat <- 0
 
   if (n_trait_measures > 0) {
     cli::cli_alert_warning("{n_trait_measures} trait measurement(s) will be deleted")
@@ -212,12 +235,21 @@ safe_delete_individuals <- function(plot_name = NULL,
     cli::cli_alert_warning("{n_specimen_links} specimen link(s) will be deleted")
   }
 
+  # Individuals that stay but point at one being deleted
+  linked <- .find_linked_individuals(individual_ids_to_delete, con)
+  summary$counts$linked_individuals <- length(unique(linked$id_n))
+  .report_linked_individuals(linked, linked_individuals)
+
   # ===== STEP 3: Dry-run exit =====
   if (dry_run) {
     cli::cli_alert_info("This was a DRY-RUN - nothing was deleted")
     cli::cli_alert_info("To actually delete, run with dry_run = FALSE")
     cli::cli_alert_success("Plot metadata will be preserved (plot, subplots, subplot features)")
     return(invisible(summary))
+  }
+
+  if (nrow(linked) > 0 && linked_individuals == "stop") {
+    .refuse_linked_individuals(linked)
   }
 
   # ===== STEP 4: Confirmation =====
@@ -230,6 +262,11 @@ safe_delete_individuals <- function(plot_name = NULL,
       if (n_meas_feat > 0) "{n_meas_feat} measurement feature(s)" else NULL,
       if (n_specimen_links > 0) "{n_specimen_links} specimen link(s)" else NULL
     ))
+    if (nrow(linked) > 0) {
+      cli::cli_alert_warning(
+        "{length(unique(linked$id_n))} individual{?s} outside the deletion will lose {?its/their} link"
+      )
+    }
     cli::cli_alert_success("Plot metadata will be PRESERVED (not deleted)")
 
     confirm <- choose_prompt(message = "Are you ABSOLUTELY SURE you want to delete these individuals?")
@@ -250,6 +287,16 @@ safe_delete_individuals <- function(plot_name = NULL,
     on.exit(pool::poolReturn(raw_con), add = TRUE)
   } else {
     raw_con <- con
+  }
+
+  # Step 5.0: Clear the pointers first - all of them or none, and before
+  # anything is deleted, so a refusal leaves the database as it was
+  if (nrow(linked) > 0) {
+    .detach_linked_individuals(linked, raw_con)
+    summary$detached <- linked
+    cli::cli_alert_success(
+      "Cleared the link of {length(unique(linked$id_n))} individual{?s}"
+    )
   }
 
   # Step 5.1: Get trait measurement IDs first
@@ -479,4 +526,161 @@ safe_delete_individuals <- function(plot_name = NULL,
   }
 
   invisible(summary)
+}
+
+
+#' Columns of data_individuals that hold the id_n of another individual
+#'
+#' @param con Database connection or pool.
+#' @return Character vector of the columns present in this database.
+#' @keywords internal
+.individual_pointer_columns <- function(con) {
+  fields <- tryCatch(DBI::dbListFields(con, "data_individuals"),
+                     error = function(e) "stem_grouping")
+  intersect(c("stem_grouping", "id_n_previous"), fields)
+}
+
+
+#' Find the individuals pointing at a set of individuals
+#'
+#' @param ids Integer vector of \code{id_n} about to be deleted.
+#' @param con Database connection or pool.
+#' @return Data frame, one row per pointer held by an individual outside
+#'   \code{ids}: \code{id_n}, \code{plot_name}, \code{tag}, \code{column} and
+#'   \code{points_at}.
+#' @keywords internal
+.find_linked_individuals <- function(ids, con) {
+
+  out <- data.frame(id_n = integer(0), plot_name = character(0),
+                    tag = numeric(0), column = character(0),
+                    points_at = integer(0), stringsAsFactors = FALSE)
+  ids <- unique(ids)
+
+  for (col in .individual_pointer_columns(con)) {
+    for (batch in split(ids, ceiling(seq_along(ids) / 5000))) {
+      found <- DBI::dbGetQuery(con, sprintf("
+        SELECT i.id_n, p.plot_name, i.tag, i.%1$s AS points_at
+        FROM data_individuals i
+        JOIN data_liste_plots p ON i.id_table_liste_plots_n = p.id_liste_plots
+        WHERE i.%1$s IN (%2$s)
+      ", col, paste(batch, collapse = ",")))
+      found <- found[!found$id_n %in% ids, , drop = FALSE]
+      if (nrow(found) > 0) {
+        found$column <- col
+        out <- rbind(out, found[, names(out), drop = FALSE])
+      }
+    }
+  }
+  out
+}
+
+
+#' Find the individuals of other plots pointing into a set of plots
+#'
+#' Same as \code{.find_linked_individuals()} for the deletion of whole plots: a
+#' join on the plot instead of a list of every individual in it.
+#'
+#' @param plot_ids Integer vector of \code{id_liste_plots} about to be emptied.
+#' @param con Database connection or pool.
+#' @return Data frame as \code{.find_linked_individuals()} returns it.
+#' @keywords internal
+.find_individuals_linked_to_plots <- function(plot_ids, con) {
+
+  out <- data.frame(id_n = integer(0), plot_name = character(0),
+                    tag = numeric(0), column = character(0),
+                    points_at = integer(0), stringsAsFactors = FALSE)
+  ids_sql <- paste(unique(plot_ids), collapse = ",")
+
+  for (col in .individual_pointer_columns(con)) {
+    found <- DBI::dbGetQuery(con, sprintf("
+      SELECT i.id_n, p.plot_name, i.tag, i.%1$s AS points_at
+      FROM data_individuals m
+      JOIN data_individuals i ON i.%1$s = m.id_n
+      JOIN data_liste_plots p ON p.id_liste_plots = i.id_table_liste_plots_n
+      WHERE m.id_table_liste_plots_n IN (%2$s)
+        AND i.id_table_liste_plots_n NOT IN (%2$s)
+    ", col, ids_sql))
+    if (nrow(found) > 0) {
+      found$column <- col
+      out <- rbind(out, found[, names(out), drop = FALSE])
+    }
+  }
+  out
+}
+
+
+#' Report the individuals pointing at deleted ones
+#'
+#' @param linked Data frame from \code{.find_linked_individuals()}.
+#' @param mode \code{"stop"} or \code{"detach"}.
+#' @return \code{NULL}, invisibly.
+#' @keywords internal
+.report_linked_individuals <- function(linked, mode) {
+  if (nrow(linked) == 0) return(invisible(NULL))
+
+  cli::cli_alert_warning(
+    "{length(unique(linked$id_n))} individual{?s} outside the deletion point{?s/} at a deleted one:"
+  )
+  shown <- utils::head(linked, 10)
+  cli::cli_ul(sprintf("ID %s | %s tag %s | %s -> %s", shown$id_n,
+                      shown$plot_name, shown$tag, shown$column, shown$points_at))
+  if (nrow(linked) > 10) cli::cli_alert_info("... and {nrow(linked) - 10} more")
+  if (mode == "detach") {
+    cli::cli_alert_info(
+      "{.code linked_individuals = \"detach\"}: they are kept and the pointer is cleared"
+    )
+  } else {
+    cli::cli_alert_info(
+      "The deletion is refused unless {.code linked_individuals = \"detach\"}"
+    )
+  }
+  invisible(NULL)
+}
+
+
+#' Refuse a deletion that would leave individuals pointing at nothing
+#'
+#' @param linked Data frame from \code{.find_linked_individuals()}.
+#' @return Does not return.
+#' @keywords internal
+.refuse_linked_individuals <- function(linked) {
+  ids <- unique(linked$id_n)
+  stop(sprintf(
+    "%d individual(s) outside the deletion point at a deleted one (id_n: %s). Set linked_individuals = \"detach\" to keep them and clear the link.",
+    length(ids), paste(utils::head(ids, 10), collapse = ", ")
+  ), call. = FALSE)
+}
+
+
+#' Clear the pointers found by .find_linked_individuals()
+#'
+#' One transaction. Row-level security can hide a row from an UPDATE without
+#' an error, so the number of rows changed is checked.
+#'
+#' @param linked Data frame from \code{.find_linked_individuals()}.
+#' @param con Database connection (not a pool).
+#' @return Number of pointers cleared, invisibly.
+#' @keywords internal
+.detach_linked_individuals <- function(linked, con) {
+
+  DBI::dbBegin(con)
+  tryCatch({
+    for (col in unique(linked$column)) {
+      rows <- unique(linked$id_n[linked$column == col])
+      n <- DBI::dbExecute(con, sprintf(
+        "UPDATE data_individuals SET %s = NULL WHERE id_n IN (%s)",
+        col, paste(rows, collapse = ",")
+      ))
+      if (n != length(rows)) {
+        stop(sprintf("only %d of %d could be changed with this account", n,
+                     length(rows)), call. = FALSE)
+      }
+    }
+    DBI::dbCommit(con)
+  }, error = function(e) {
+    DBI::dbRollback(con)
+    stop("Could not clear the link of the individuals pointing at the deleted ",
+         "ones (", conditionMessage(e), "). Nothing was deleted.", call. = FALSE)
+  })
+  invisible(nrow(linked))
 }
