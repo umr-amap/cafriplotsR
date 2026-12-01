@@ -719,8 +719,10 @@
 .upd_census_display <- function(grp) {
   dates <- .upd_record_dates(grp)[order(grp$value_num, na.last = TRUE)]
   dates <- dates[nzchar(dates)]
-  if (length(dates) == 0) return(sprintf("n_census = %d", nrow(grp)))
-  sprintf("n_census = %d (%s)", nrow(grp), paste(dates, collapse = ", "))
+  # As in the extracted table, a census recorded twice is one census
+  n <- length(unique(stats::na.omit(grp$value_num)))
+  if (length(dates) == 0) return(sprintf("n_census = %d", n))
+  sprintf("n_census = %d (%s)", n, paste(dates, collapse = ", "))
 }
 
 #' One value per census, the way the extraction keeps them apart

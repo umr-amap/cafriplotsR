@@ -659,9 +659,8 @@ mod_feat_step6_import_server <- function(id, matched_data, feature_config, selec
     # Query the newly created census records
     plot_ids <- unique(data$id_liste_plots[!is.na(data$id_liste_plots)])
 
-    # Get census number and year to identify the correct census records
+    # Get census number to identify the correct census records
     census_nums <- unique(data$census[!is.na(data$census)])
-    years <- unique(data$year[!is.na(data$year)])
 
     census_query <- sprintf(
       "SELECT sp.id_sub_plots, sp.id_table_liste_plots, sp.typevalue, sp.year
@@ -673,11 +672,6 @@ mod_feat_step6_import_server <- function(id, matched_data, feature_config, selec
       paste(plot_ids, collapse = ","),
       paste(census_nums, collapse = ",")
     )
-
-    if (length(years) > 0 && !all(is.na(years))) {
-      census_query <- paste0(census_query,
-        sprintf(" AND sp.year IN (%s)", paste(years[!is.na(years)], collapse = ",")))
-    }
 
     census_records <- DBI::dbGetQuery(con, census_query)
 
@@ -704,7 +698,10 @@ mod_feat_step6_import_server <- function(id, matched_data, feature_config, selec
         if (is.na(person_val) || trimws(as.character(person_val)) == "") next
 
         # Find matching census record
-        census_row <- census_records[census_records$id_table_liste_plots == plot_id, ]
+        census_row <- census_records[
+          census_records$id_table_liste_plots %in% plot_id &
+            as.numeric(census_records$typevalue) %in% as.numeric(data$census[i]), ,
+          drop = FALSE]
         if (nrow(census_row) == 0) next
 
         subplot_id <- census_row$id_sub_plots[1]

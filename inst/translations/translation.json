@@ -11452,6 +11452,34 @@
     {
       "en": "Deselect all",
       "fr": "Tout désélectionner"
+    },
+    {
+      "en": "Use the date of each plot, from its metadata (the date below is then only used for plots without one)",
+      "fr": "Utiliser la date de chaque parcelle, issue de ses métadonnées (la date ci-dessous ne sert alors qu'aux parcelles sans date)"
+    },
+    {
+      "en": "Census recorded for %d plot(s): %d created, %d date(s) updated, %d already complete. %d people added.",
+      "fr": "Recensement enregistré pour %d parcelle(s) : %d créé(s), %d date(s) mise(s) à jour, %d déjà complet(s). %d personne(s) ajoutée(s)."
+    },
+    {
+      "en": "Census %s already exists for this plot. To change its date or its people, use the data update app.",
+      "fr": "Le recensement %s existe déjà pour cette parcelle. Pour modifier sa date ou ses personnes, utilisez l'application de mise à jour des données."
+    },
+    {
+      "en": "Census %s is given twice for this plot.",
+      "fr": "Le recensement %s est donné deux fois pour cette parcelle."
+    },
+    {
+      "en": "This census has no year.",
+      "fr": "Ce recensement n'a pas d'année."
+    },
+    {
+      "en": "Could not check existing censuses: %s",
+      "fr": "Impossible de vérifier les recensements existants : %s"
+    },
+    {
+      "en": "The dates of the plots could not be read. Untick their use to enter one date for all plots.",
+      "fr": "Les dates des parcelles n'ont pas pu être lues. Décochez leur utilisation pour saisir une date unique pour toutes les parcelles."
     }
   ]
 }

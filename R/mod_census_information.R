@@ -54,6 +54,13 @@ mod_census_information_ui <- function(id, i18n) {
 
       shiny::h4(i18n$t("Census Details"), style = "margin-bottom: 20px;"),
 
+      shiny::checkboxInput(
+        ns("use_plot_dates"),
+        i18n$t("Use the date of each plot, from its metadata (the date below is then only used for plots without one)"),
+        value = TRUE,
+        width = "100%"
+      ),
+
       shiny::fluidRow(
         shiny::column(
           3,
@@ -278,59 +285,36 @@ mod_census_information_server <- function(id, imported_plots, con, i18n) {
       )
     })
 
-    # Automatically prefill date from database when plots are available
-    shiny::observe({
+    # Dates of the imported plots, as stored with their metadata
+    plot_dates <- shiny::reactive({
       shiny::req(imported_plots(), con())
-
-      # Wait for inputs to be initialized
-      shiny::req(input$census_year)
-
-      plots <- imported_plots()
-
-      # Only prefill once (check if year is still default)
-      current_year <- as.integer(format(Sys.Date(), "%Y"))
-      if (input$census_year != current_year) {
-        return()
-      }
-
-      tryCatch({
-        # Query date information from data_liste_plots
-        query <- sprintf("
-          SELECT date_y, date_m, date_d
-          FROM data_liste_plots
-          WHERE id_liste_plots IN (%s)
-          LIMIT 1
-        ", paste(plots$id_liste_plots, collapse = ", "))
-
-        date_info <- DBI::dbGetQuery(con(), query)
-
-        if (nrow(date_info) > 0) {
-          year_val <- if (!is.na(date_info$date_y[1])) as.integer(date_info$date_y[1]) else NULL
-          month_val <- if (!is.na(date_info$date_m[1])) as.integer(date_info$date_m[1]) else NULL
-          day_val <- if (!is.na(date_info$date_d[1])) as.integer(date_info$date_d[1]) else NULL
-
-          # Update inputs if values found
-          if (!is.null(year_val)) {
-            shiny::updateNumericInput(session, "census_year", value = year_val)
-          }
-          if (!is.null(month_val)) {
-            shiny::updateNumericInput(session, "census_month", value = month_val)
-          }
-          if (!is.null(day_val)) {
-            shiny::updateNumericInput(session, "census_day", value = day_val)
-          }
-
-          cli::cli_alert_info("Date fields automatically prefilled from plot database")
+      tryCatch(
+        DBI::dbGetQuery(con(), glue::glue_sql(
+          "SELECT id_liste_plots, date_y, date_m, date_d
+             FROM data_liste_plots
+            WHERE id_liste_plots IN ({ids*})",
+          ids = as.integer(imported_plots()$id_liste_plots), .con = con()
+        )),
+        error = function(e) {
+          cli::cli_alert_warning("Could not read the plot dates: {e$message}")
+          NULL
         }
+      )
+    })
 
-      }, error = function(e) {
-        cli::cli_alert_warning("Could not auto-prefill date: {e$message}")
-      })
+    # Censuses to record, one row per plot
+    census_rows <- shiny::reactive({
+      shiny::req(imported_plots(), input$census_number)
+      .resolve_census_dates(
+        imported_plots(), plot_dates(), input$census_number,
+        input$census_year, input$census_month, input$census_day,
+        use_plot_dates = isTRUE(input$use_plot_dates)
+      )
     })
 
     # Preview census data
     output$census_preview <- shiny::renderUI({
-      shiny::req(imported_plots(), input$census_number, input$census_year)
+      shiny::req(imported_plots(), input$census_number)
 
       plots <- imported_plots()
 
@@ -345,25 +329,16 @@ mod_census_information_server <- function(id, imported_plots, con, i18n) {
     })
 
     output$census_preview_table <- DT::renderDT({
-      shiny::req(imported_plots(), input$census_number, input$census_year)
-
-      plots <- imported_plots()
-
-      # Build census data preview (just census date info, people features added separately)
-      census_data <- data.frame(
-        plot_name = plots$plot_name,
-        census = input$census_number,
-        year = input$census_year,
-        month = ifelse(is.na(input$census_month), NA, input$census_month),
-        day = ifelse(is.na(input$census_day), NA, input$census_day),
-        stringsAsFactors = FALSE
-      )
+      census_data <- census_rows()
+      census_data$id_liste_plots <- NULL
 
       DT::datatable(
         census_data,
         options = list(
-          pageLength = 5,
+          paging = FALSE,
           scrollX = TRUE,
+          scrollY = "300px",
+          scrollCollapse = TRUE,
           dom = 't'
         ),
         rownames = FALSE,
@@ -375,8 +350,18 @@ mod_census_information_server <- function(id, imported_plots, con, i18n) {
     shiny::observeEvent(input$add_census, {
       shiny::req(imported_plots(), con())
 
+      # Without the plot dates, one date would be given to every plot
+      if (isTRUE(input$use_plot_dates) && is.null(plot_dates())) {
+        shiny::showNotification(
+          i18n()$t("The dates of the plots could not be read. Untick their use to enter one date for all plots."),
+          type = "error",
+          duration = 10
+        )
+        return()
+      }
+
       # Validate required fields
-      if (is.na(input$census_year)) {
+      if (anyNA(census_rows()$year)) {
         shiny::showNotification(
           i18n()$t("Year is required"),
           type = "error",
@@ -390,165 +375,23 @@ mod_census_information_server <- function(id, imported_plots, con, i18n) {
 
         plots <- imported_plots()
 
-        # Build basic census data
-        census_data <- data.frame(
-          plot_name = plots$plot_name,
-          id_liste_plots = plots$id_liste_plots,
-          census = input$census_number,
-          year = input$census_year,
-          month = ifelse(is.na(input$census_month), NA, input$census_month),
-          day = ifelse(is.na(input$census_day), NA, input$census_day),
-          stringsAsFactors = FALSE
-        )
-
-        # Get people features from database
+        people <- NULL
         people_features_result <- people_features_in_database()
-        features_to_add <- NULL
-
         if (!is.null(people_features_result)) {
-          people_data <- people_features_result$raw_data
-
-          # Get unique feature types (the "type" column of the features)
-          feature_types <- unique(people_data$type)
-          features_to_add <- feature_types
-
-          cli::cli_alert_info("Adding {length(features_to_add)} people feature type(s): {paste(features_to_add, collapse=', ')}")
-
-          # Debug: show sample of raw people_data
-          print("****************people_data for census*****************")
-          print(people_data[1:min(3, nrow(people_data)), c("type", "typevalue", "id_table_liste_plots")])
-
-          # For each feature type, add the typevalue (id_table_colnam) to census_data
-          # Group by plot and feature type
-          for (feat_type in feature_types) {
-            feat_data <- people_data[people_data$type == feat_type, ]
-
-            # For each plot, get the typevalue (id_table_colnam)
-            # If multiple people per plot/feature type, we'll get multiple values
-            # Take the first one for simplicity (or we could concatenate)
-            for (i in 1:nrow(census_data)) {
-              plot_id <- census_data$id_liste_plots[i]
-              plot_feat <- feat_data[feat_data$id_table_liste_plots == plot_id, ]
-
-              if (nrow(plot_feat) > 0) {
-                # Take first typevalue (id_table_colnam) if multiple exist
-                census_data[[feat_type]][i] <- plot_feat$typevalue[1]
-              } else {
-                census_data[[feat_type]][i] <- NA
-              }
-            }
-          }
-
-          # Debug: show census_data with people columns
-          print("****************census_data with people features*****************")
-          cols_to_show <- c("id_liste_plots", "census", "year", intersect(feature_types, names(census_data)))
-          print(census_data[, cols_to_show])
-
-          cli::cli_alert_info("Census data with people features prepared")
+          people <- people_features_result$raw_data
+          types <- subplot_list(con())
+          people$id_type_sub_plot <- types$id_subplotype[match(people$type, types$type)]
         }
 
-        # Step 1: Add census records WITHOUT people features
         result <- tryCatch({
-          # First, create census records with just date info
-          census_basic <- census_data[, c("plot_name", "id_liste_plots", "census", "year", "month", "day")]
+          saved <- .save_plot_censuses(census_rows(), people, con())
 
-          add_subplot_features(
-            new_data = census_basic,
-            col_names_select = c("year", "month", "day", "census"),
-            col_names_corresp = c("year", "month", "day", "census"),
-            id_plot_name = "id_liste_plots",
-            id_plot_name_corresp = "id_table_liste_plots_n",
-            subplottype_field = "census",
-            features_field = NULL,  # No features in this step
-            add_data = TRUE,
-            ask_before_update = FALSE,
-            interactive = FALSE,
-            verbose = TRUE,
-            check_existing_data = FALSE,
-            con = con()
-          )
-
-          cli::cli_alert_success("Census records created")
-
-          # Step 2: If we have people features, add them directly to data_subplot_feat
-          if (!is.null(features_to_add) && length(features_to_add) > 0) {
-            cli::cli_alert_info("Adding {length(features_to_add)} people feature(s) to census records")
-
-            # Query the newly created census records to get their id_sub_plots
-            # Note: census number is stored in typevalue column
-            census_query <- sprintf("
-              SELECT sp.id_sub_plots, sp.id_table_liste_plots, spl.type
-              FROM data_liste_sub_plots sp
-              JOIN subplotype_list spl ON sp.id_type_sub_plot = spl.id_subplotype
-              WHERE sp.id_table_liste_plots IN (%s)
-                AND spl.type = 'census'
-                AND sp.typevalue = %d
-                AND sp.year = %d
-            ",
-            paste(plots$id_liste_plots, collapse = ", "),
-            input$census_number,
-            input$census_year
-            )
-
-            new_census_records <- DBI::dbGetQuery(con(), census_query)
-
-            cli::cli_alert_info("Found {nrow(new_census_records)} new census record(s)")
-
-            # Get subplotype IDs for people features
-            subplot_info <- subplot_list(con())
-            people_features_lookup <- subplot_info[subplot_info$valuetype == "table_colnam", c("type", "id_subplotype")]
-
-            # Build data_subplot_feat records
-            feat_records <- list()
-            for (feat_type in features_to_add) {
-              # Get the subplotype ID for this feature
-              subplotype_id <- people_features_lookup$id_subplotype[people_features_lookup$type == feat_type]
-
-              if (length(subplotype_id) == 0) {
-                cli::cli_alert_warning("Could not find subplotype ID for {feat_type}")
-                next
-              }
-
-              # For each census record, add the person ID
-              for (i in 1:nrow(new_census_records)) {
-                plot_id <- new_census_records$id_table_liste_plots[i]
-                subplot_id <- new_census_records$id_sub_plots[i]
-
-                # Get the person ID for this plot/feature
-                person_id <- census_data[[feat_type]][census_data$id_liste_plots == plot_id]
-
-                if (length(person_id) > 0 && !is.na(person_id[1])) {
-                  feat_records[[length(feat_records) + 1]] <- data.frame(
-                    typevalue = as.numeric(person_id[1]),
-                    typevalue_char = NA_character_,
-                    id_sub_plots = as.integer(subplot_id),
-                    id_type_sub_plot = as.integer(subplotype_id),
-                    date_modif_d = as.integer(format(Sys.Date(), "%d")),
-                    date_modif_m = as.integer(format(Sys.Date(), "%m")),
-                    date_modif_y = as.integer(format(Sys.Date(), "%Y")),
-                    stringsAsFactors = FALSE
-                  )
-                }
-              }
-            }
-
-            if (length(feat_records) > 0) {
-              # Combine all feature records
-              all_feat_records <- do.call(rbind, feat_records)
-
-              # Insert into data_subplot_feat
-              .db_append_table(con(), "data_subplot_feat", all_feat_records)
-
-              cli::cli_alert_success("Added {nrow(all_feat_records)} people feature record(s) to data_subplot_feat")
-            }
-          }
-
-          n_features <- if (!is.null(features_to_add)) length(features_to_add) else 0
           msg <- sprintf(
-            i18n()$t("Census information added successfully for %d plot(s) with %d people feature(s)"),
-            nrow(plots),
-            n_features
+            i18n()$t("Census recorded for %d plot(s): %d created, %d date(s) updated, %d already complete. %d people added."),
+            nrow(plots), saved$n_created, saved$n_updated, saved$n_unchanged,
+            saved$n_people
           )
+          cli::cli_alert_success(msg)
 
           list(success = TRUE, message = msg)
 
