@@ -4378,7 +4378,9 @@ get_column_routing <- function(table_type, con) {
       # Written by update_records() but never offered as an import column:
       # stem_grouping holds the main stem's id_n, which no field file has
       # (the Feature Wizard's multi-stem step resolves it from tags)
-      update_columns = "stem_grouping",
+      # id_n_previous likewise, once its migration has run
+      update_columns = c("stem_grouping",
+                         if (table_type == "individuals" && .has_id_n_previous(con)) "id_n_previous"),
       feature_columns = get_available_individual_features(con),
       metadata_mappings = get_metadata_mappings_individuals(con)
     ),

@@ -34,6 +34,17 @@ make_nested_db <- function() {
     traitvalue_char = c("20_20   ", NA, NA, "60_60", NA, NA, "dead  "),
     id_sub_plots = c(NA, 2L, 1L, NA, 2L, 2L, 2L),
     stringsAsFactors = FALSE))
+  # 102 has two specimens, 101 one that is not identified
+  DBI::dbWriteTable(con, "data_link_specimens", data.frame(
+    id_n = c(102L, 102L, 101L), id_specimen = 1:3, id_linktype = c(1L, 2L, 1L)))
+  DBI::dbWriteTable(con, "linktypelist", data.frame(
+    id_linktype = 1:2, priority = c(0L, 5L)))
+  DBI::dbWriteTable(con, "specimens", data.frame(
+    id_specimen = 1:3, idtax_n = c(8L, 4L, NA), id_colnam = 1L,
+    colnbr = c(11L, 12L, 13L), suffix = NA_character_,
+    dety = c(2020L, 2010L, NA), detm = NA_integer_, detd = NA_integer_))
+  DBI::dbWriteTable(con, "table_colnam", data.frame(
+    id_table_colnam = 1L, colnam = "Collector"))
   con
 }
 
@@ -208,6 +219,32 @@ test_that("a quadrat recorded on one side only is said to be unchecked", {
   on.exit(DBI::dbDisconnect(con), add = TRUE)
   res <- .validate_main_stem_parent(stems("10", "45"), NULL, con)
   expect_match(all_text(res$warnings), "could not be compared for 1 of 1")
+})
+
+test_that("the identification of the specimen prevails over that of the tree", {
+  skip_if_not_installed("RSQLite")
+  con <- make_nested_db()
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+
+  x <- .fetch_stem_identification(c(102L, 101L, NA, 105L), c(1L, 1L, NA, 3L), con)
+  expect_equal(x$idtax, c(4L, 1L, NA, 3L))
+  expect_equal(x$source, c("specimen Collector 12", "tree", NA, "tree"))
+
+  res <- .validate_main_stem_parent(stems("10", "45.1", idtax = 4L), NULL, con)
+  expect_no_match(all_text(res$warnings), "another identification")
+  expect_equal(res$links$comparison, "same")
+  expect_equal(res$links$main_identified_by, "specimen Collector 12")
+  res <- .validate_main_stem_parent(stems("10", "45.1", idtax = 1L), NULL, con)
+  expect_equal(res$links$comparison, "different")
+
+  # Same priority: the latest determination
+  DBI::dbExecute(con, "UPDATE linktypelist SET priority = 0")
+  expect_equal(.fetch_stem_identification(102L, 1L, con)$idtax, 8L)
+
+  DBI::dbExecute(con, "DROP TABLE data_link_specimens")
+  res <- .validate_main_stem_parent(stems("10", "45.1", idtax = 1L), NULL, con)
+  expect_equal(res$links$comparison, "same")
+  expect_match(all_text(res$warnings), "specimens linked .* could not be read")
 })
 
 test_that("unresolvable links are errors", {

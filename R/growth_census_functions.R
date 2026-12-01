@@ -293,6 +293,11 @@ compute_growth <- function(plot_ids = NULL,
 #' @param mindbh Numeric. Minimum diameter (mm) for including measurements. Default 100.
 #' @param con Database connection. If NULL, connects automatically.
 #'
+#' @details
+#' A small tree recruited in the plot its own is nested in (`id_n_previous`) is
+#' no longer measured in its own plot, but did not die. It is counted as a
+#' survivor of the interval in which it left, and in `N_graduated`.
+#'
 #' @returns A list with:
 #'   - `summary`: Data frame with mortality/recruitment summary per plot and census interval
 #'   - `dead_individuals`: Data frame with individuals that died
@@ -377,6 +382,9 @@ compute_mortality <- function(plot_ids = NULL,
   unique_plots <- unique(dataset[[plot_col]])
   cli::cli_alert_info("Processing {length(unique_plots)} plot(s)")
 
+  # Stems that left their plot alive, for the plot it is nested in
+  graduated_ids <- .fetch_graduations(dataset$id_n, con)$id_n
+
   # Initialize results
   all_summaries <- list()
   all_dead <- list()
@@ -425,7 +433,16 @@ compute_mortality <- function(plot_ids = NULL,
       alive_census_1 <- !is.na(dbh_1) & dbh_1 > 0 & (dbh_1 * 10) >= mindbh
 
       # Identify dead: alive in census 1, dead/missing in census 2
-      is_dead <- alive_census_1 & (is.na(dbh_2) | dbh_2 == 0)
+      is_absent <- alive_census_1 & (is.na(dbh_2) | dbh_2 == 0)
+
+      # A graduated stem is not dead, from its last measurement on
+      later_cols <- paste0("stem_diameter_census_", (i + 1):n_censuses)
+      later_cols <- intersect(later_cols, names(plot_data))
+      seen_later <- rowSums(as.matrix(plot_data[, later_cols, drop = FALSE]) > 0,
+                            na.rm = TRUE) > 0
+      is_graduated <- is_absent & plot_data$id_n %in% graduated_ids & !seen_later
+
+      is_dead <- is_absent & !is_graduated
 
       # Identify recruits: not in census 1, present in census 2
       is_recruit <- (is.na(dbh_1) | dbh_1 == 0) & !is.na(dbh_2) & dbh_2 > 0
@@ -451,6 +468,7 @@ compute_mortality <- function(plot_ids = NULL,
         census_pair = paste0(i, "-", i + 1),
         N_outset = N_outset,
         N_dead = N_dead,
+        N_graduated = sum(is_graduated),
         N_survivor = N_survivor,
         N_recruits = N_recruits,
         mortality_rate = mortality_rate,

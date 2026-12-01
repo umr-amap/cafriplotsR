@@ -47,7 +47,8 @@ A tibble with one row per individual \eqn{\times} census:
   \item{\code{census_name}}{Census label, e.g. \code{"census_1"}}
   \item{\code{census_date}}{Date of census}
   \item{\code{stem_vital_status}}{\code{"alive"}, \code{"dead"},
-    \code{"presumed_dead"}, or \code{NA} (before first measurement)}
+    \code{"presumed_dead"}, \code{"graduated"}, or \code{NA} (before first
+    measurement)}
   \item{\code{missing}}{Logical — stem was reported missing at this census}
   \item{\code{evidence_source}}{Human-readable summary of evidence used}
 }
@@ -55,7 +56,7 @@ Returned invisibly when \code{add_data = TRUE} and \code{dry_run = FALSE}.
 }
 \description{
 Derives a per-census vital status (\code{"alive"}, \code{"dead"},
-\code{"presumed_dead"}, or \code{NA}) for each specified stem, applying the
+\code{"presumed_dead"}, \code{"graduated"}, or \code{NA}) for each specified stem, applying the
 same evidence hierarchy and retroactive correction used in the bulk
 \file{workflow_stem_status.R}. Intended for incremental updates after new
 measurements or observations are added, and as a backend for the feature
@@ -80,6 +81,16 @@ wizard Shiny app.
 If a stem is classified as \code{"presumed_dead"} at census \emph{N} but
 has a recorded diameter at a later census \emph{N+k}, that earlier status
 is corrected to \code{"alive"} (the stem was just temporarily unmeasured).
+}
+
+\section{Stems recruited in the enclosing plot}{
+
+A small tree that passed 10 cm has a new row in the plot its own is nested
+in, naming the old one in \code{id_n_previous}. The old row is
+\code{"graduated"} at every census after its last measurement, whatever the
+rules above made of its absence. A census that ended before the recruitment
+gives \code{"alive"}: the stem was only missed there, unless it was
+explicitly recorded dead.
 }
 
 \examples{

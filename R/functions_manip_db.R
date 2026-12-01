@@ -1375,14 +1375,14 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
       if (!show_multiple_census && census_strategy %in% c("first", "last") &&
           "stem_status" %in% names(individuals)) {
         dead_ids <- individuals %>%
-          dplyr::filter(stem_status %in% c("dead", "presumed_dead")) %>%
+          dplyr::filter(stem_status %in% .left_plot_status()) %>%
           dplyr::pull(id_n) %>%
           unique()
         if (length(dead_ids) > 0) {
           individuals <- individuals %>% dplyr::filter(!id_n %in% dead_ids)
           .tally_add("dead_individuals", length(dead_ids))
           cli::cli_alert_info(
-            "Removed {length(dead_ids)} dead/presumed_dead individual(s) at {census_strategy} census"
+            "Removed {length(dead_ids)} dead/presumed_dead/graduated individual(s) at {census_strategy} census"
           )
         }
       } else if (!show_multiple_census && census_strategy %in% c("first", "last") &&
@@ -1459,14 +1459,14 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
         dplyr::filter(trait == "stem_status")
       if (nrow(stem_rows) > 0) {
         dead_ids <- stem_rows %>%
-          dplyr::filter(traitvalue_char %in% c("dead", "presumed_dead")) %>%
+          dplyr::filter(trimws(traitvalue_char) %in% .left_plot_status()) %>%
           dplyr::pull(id_n) %>%
           unique()
         if (length(dead_ids) > 0) {
           individuals <- individuals %>% dplyr::filter(!id_n %in% dead_ids)
           .tally_add("dead_individuals", length(dead_ids))
           cli::cli_alert_info(
-            "Removed {length(dead_ids)} dead/presumed_dead individual(s) at {census_strategy} census"
+            "Removed {length(dead_ids)} dead/presumed_dead/graduated individual(s) at {census_strategy} census"
           )
         }
       } else {

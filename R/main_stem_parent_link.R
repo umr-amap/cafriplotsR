@@ -256,6 +256,81 @@
 }
 
 
+#' Identification an extraction uses for a set of stems
+#'
+#' The one of the linked specimen when there is one, else the stem's own
+#' \code{idtax_n}: the rule of \code{merge_individuals_taxa()}, which also
+#' orders the links of a stem by priority, then date of determination. Synonyms
+#' are left to the caller.
+#'
+#' Not to be called inside a transaction: a table this account cannot read
+#' would abort it.
+#'
+#' @param id_n Integer vector of individual ids, \code{NA} allowed.
+#' @param idtax_n Their \code{data_individuals.idtax_n}.
+#' @param con Connection or pool to the main database.
+#' @return Data frame, one row per element of \code{id_n}: \code{idtax} and
+#'   \code{source}, the number of the specimen it comes from (\code{"tree"} for
+#'   the stem's own). Attribute \code{error}, the reason why the specimens could
+#'   not be read, or \code{NULL}.
+#' @keywords internal
+.fetch_stem_identification <- function(id_n, idtax_n, con) {
+
+  id_n <- as.integer(id_n)
+  out <- data.frame(idtax = as.integer(idtax_n),
+                    source = ifelse(is.na(id_n), NA_character_, "tree"),
+                    stringsAsFactors = FALSE)
+  ids <- unique(id_n[!is.na(id_n)])
+  if (length(ids) == 0) return(out)
+
+  is_pool <- inherits(con, "Pool")
+  actual <- if (is_pool) pool::poolCheckout(con) else con
+  on.exit(if (is_pool) pool::poolReturn(actual), add = TRUE)
+
+  links <- tryCatch(
+    DBI::dbGetQuery(actual, glue::glue_sql(
+      "SELECT ls.id_n, ls.id_specimen, ls.id_linktype, s.idtax_n, s.colnbr,
+              s.suffix, s.dety, s.detm, s.detd, cn.colnam
+         FROM data_link_specimens ls
+         LEFT JOIN specimens s ON s.id_specimen = ls.id_specimen
+         LEFT JOIN table_colnam cn ON cn.id_table_colnam = s.id_colnam
+        WHERE ls.id_n IN ({ids*})",
+      ids = ids, .con = actual
+    )),
+    error = function(e) e
+  )
+  if (inherits(links, "error")) {
+    out$source[!is.na(id_n)] <- "tree (specimen not checked)"
+    attr(out, "error") <- conditionMessage(links)
+    return(out)
+  }
+  if (nrow(links) == 0) return(out)
+
+  # Without the table every link has the same priority
+  types <- tryCatch(
+    DBI::dbGetQuery(actual, "SELECT id_linktype, priority FROM linktypelist"),
+    error = function(e) data.frame(id_linktype = integer(0), priority = integer(0))
+  )
+  or <- function(x, default) {
+    x <- suppressWarnings(as.numeric(x))
+    ifelse(is.na(x), default, x)
+  }
+  priority <- or(types$priority[match(links$id_linktype, types$id_linktype)], 0)
+  links <- links[order(-priority, -or(links$dety, 1900), -or(links$detm, 1),
+                       -or(links$detd, 1)), , drop = FALSE]
+  links <- links[!duplicated(links$id_n), , drop = FALSE]
+
+  l <- links[match(id_n, links$id_n), , drop = FALSE]
+  by_specimen <- !is.na(l$idtax_n)
+  out$idtax[by_specimen] <- as.integer(l$idtax_n[by_specimen])
+  label <- function(x) ifelse(is.na(x), "", trimws(as.character(x)))
+  out$source[by_specimen] <- trimws(gsub("\\s+", " ", paste(
+    "specimen", label(l$colnam), label(l$colnbr), label(l$suffix)
+  )))[by_specimen]
+  out
+}
+
+
 #' The 20 x 20 m quadrat in a quadrat label
 #'
 #' A small tree is located to its 10 x 10 m sub-quadrat (\code{"20_20_A"}), a
@@ -322,6 +397,29 @@
 }
 
 
+#' Quadrat of the stems to link, from the features to import
+#'
+#' @param data Individuals data frame.
+#' @param features Features data frame or \code{NULL}.
+#' @param links \code{links} of \code{.resolve_main_stems()}.
+#' @return Character vector, one quadrat per row of \code{links}.
+#' @keywords internal
+.link_quadrats <- function(data, features, links) {
+  if (is.null(features) || !"quadrat" %in% names(features)) {
+    return(rep(NA_character_, nrow(links)))
+  }
+  at <- if (".row_idx" %in% names(features) && ".row_idx" %in% names(data)) {
+    match(data$.row_idx[links$row], features$.row_idx)
+  } else if (all(c("plot_name", "tag") %in% names(features))) {
+    match(paste(links$plot_name, links$tag),
+          paste(features$plot_name, .normalize_tag(features$tag)))
+  } else {
+    rep(NA_integer_, nrow(links))
+  }
+  as.character(features$quadrat)[at]
+}
+
+
 #' Validate main_stem_parent_tag
 #'
 #' A link that cannot be resolved would be silently missing after the import,
@@ -336,10 +434,17 @@
 #' @param con Connection or pool to the main database.
 #' @param con_taxa Connection or pool to the taxa database, or \code{NULL}.
 #' @param dbh_min Diameter (cm) from which a stem belongs to the parent plot.
-#' @return List with \code{errors} and \code{warnings}.
+#' @param i18n Translator object from shiny.i18n, or \code{NULL} to leave the
+#'   messages in English.
+#' @return List with \code{errors}, \code{warnings} and \code{links}, the
+#'   complete table behind them (\code{.main_stem_link_table()}), or
+#'   \code{NULL} when no stem is linked.
 #' @keywords internal
 .validate_main_stem_parent <- function(data, features = NULL, con,
-                                       con_taxa = NULL, dbh_min = 10) {
+                                       con_taxa = NULL, dbh_min = 10,
+                                       i18n = NULL) {
+
+  t <- function(x) if (!is.null(i18n)) i18n$t(x) else x
 
   errors <- list()
   warnings <- list()
@@ -351,11 +456,7 @@
   links <- resolved$links
   expanded <- resolved$expanded
 
-  shorten <- function(x, n = 10) {
-    x <- unique(x)
-    paste0(paste(utils::head(x, n), collapse = "; "),
-           if (length(x) > n) sprintf(" ... and %d more", length(x) - n) else "")
-  }
+  shorten <- .shorten_list
   name_link <- function(l) {
     sprintf("%s tag %s -> %s tag %s", l$plot_name, l$tag, l$parent_plot,
             l$main_tag)
@@ -363,20 +464,20 @@
 
   if (length(expanded$invalid) > 0) {
     errors <- c(errors, list(sprintf(
-      "main_stem_parent_tag is not a tag number in %d row(s) (e.g. %s). It must hold the tag of the main stem in the parent plot.",
+      t("main_stem_parent_tag is not a tag number in %d row(s) (e.g. %s). It must hold the tag of the main stem in the parent plot."),
       length(expanded$invalid),
       shorten(as.character(data$main_stem_parent_tag)[expanded$invalid], 5)
     )))
   }
   if (length(expanded$conflict) > 0) {
     errors <- c(errors, list(sprintf(
-      "Stems of one multi-stem group name different main stems in the parent plot: %s.",
+      t("Stems of one multi-stem group name different main stems in the parent plot: %s."),
       shorten(expanded$conflict)
     )))
   }
   if (length(expanded$ambiguous) > 0) {
     warnings <- c(warnings, list(sprintf(
-      "main_stem_parent_tag was not passed on to the other stems of a group whose main tag is used by several rows: %s.",
+      t("main_stem_parent_tag was not passed on to the other stems of a group whose main tag is used by several rows: %s."),
       shorten(expanded$ambiguous)
     )))
   }
@@ -388,39 +489,53 @@
   l <- with_status("no_parent")
   if (nrow(l) > 0) {
     errors <- c(errors, list(sprintf(
-      "main_stem_parent_tag is filled for plot(s) not linked to a parent plot as 'nested_subsample': %s. Set the parent plot first (launch_data_update_app()).",
+      t("main_stem_parent_tag is filled for plot(s) not linked to a parent plot as 'nested_subsample': %s. Set the parent plot first (launch_data_update_app())."),
       shorten(l$plot_name)
     )))
   }
   l <- with_status("no_access")
   if (nrow(l) > 0) {
     errors <- c(errors, list(sprintf(
-      "The parent plot of %s has no stem this account can read, so main_stem_parent_tag cannot be resolved. Ask for access to the parent plot, or check that its stems are imported.",
+      t("The parent plot of %s has no stem this account can read, so main_stem_parent_tag cannot be resolved. Ask for access to the parent plot, or check that its stems are imported."),
       shorten(l$plot_name)
     )))
   }
   l <- with_status("not_found")
   if (nrow(l) > 0) {
     errors <- c(errors, list(sprintf(
-      "%d stem(s) name a main stem that does not exist in the parent plot: %s.",
+      t("%d stem(s) name a main stem that does not exist in the parent plot: %s."),
       nrow(l), shorten(name_link(l))
     )))
   }
   l <- with_status("ambiguous")
   if (nrow(l) > 0) {
     errors <- c(errors, list(sprintf(
-      "%d stem(s) name a tag used by several stems of the parent plot: %s.",
+      t("%d stem(s) name a tag used by several stems of the parent plot: %s."),
       nrow(l), shorten(name_link(l))
     )))
   }
 
   ok <- with_status("ok")
-  if (nrow(ok) == 0) return(list(errors = errors, warnings = warnings))
+  child_quadrat <- .link_quadrats(data, features, links)
+  no_facts <- data.frame(quadrat = rep(NA_character_, nrow(links)),
+                         stem_diameter = NA_real_,
+                         stem_status = NA_character_,
+                         stringsAsFactors = FALSE)
+  if (nrow(ok) == 0) {
+    return(list(
+      errors = errors, warnings = warnings,
+      links = .main_stem_link_table(data, links, child_quadrat, no_facts,
+                                    rep(NA_character_, nrow(links)), dbh_min,
+                                    con_taxa)
+    ))
+  }
+  is_ok <- links$status == "ok"
+  ok_quadrat <- child_quadrat[is_ok]
 
   # ---- links that resolve to an unlikely stem ----
   facts <- tryCatch(.fetch_main_stem_facts(ok$named_id, con), error = function(e) {
     warnings <<- c(warnings, list(sprintf(
-      "Could not check the quadrat, diameter and status of the main stems: %s",
+      t("Could not check the quadrat, diameter and status of the main stems: %s"),
       conditionMessage(e)
     )))
     NULL
@@ -428,34 +543,22 @@
   if (!is.null(facts)) {
     f <- facts[match(ok$named_id, facts$id_n), , drop = FALSE]
 
-    child_quadrat <- rep(NA_character_, nrow(ok))
-    if (!is.null(features) && "quadrat" %in% names(features)) {
-      at <- if (".row_idx" %in% names(features) && ".row_idx" %in% names(data)) {
-        match(data$.row_idx[ok$row], features$.row_idx)
-      } else if (all(c("plot_name", "tag") %in% names(features))) {
-        match(paste(ok$plot_name, ok$tag),
-              paste(features$plot_name, .normalize_tag(features$tag)))
-      } else {
-        rep(NA_integer_, nrow(ok))
-      }
-      child_quadrat <- as.character(features$quadrat)[at]
-    }
-    q_child <- .quadrat_root(child_quadrat)
+    q_child <- .quadrat_root(ok_quadrat)
     q_main  <- .quadrat_root(f$quadrat)
 
     off <- !is.na(q_child) & !is.na(q_main) & q_child != q_main
     if (any(off)) {
       warnings <- c(warnings, list(sprintf(
-        "REVIEW: %d stem(s) are not in the quadrat of their main stem: %s.",
+        t("REVIEW: %d stem(s) are not in the quadrat of their main stem: %s."),
         sum(off),
         shorten(sprintf("%s (%s / %s)", name_link(ok[off, ]),
-                        child_quadrat[off], f$quadrat[off]))
+                        ok_quadrat[off], f$quadrat[off]))
       )))
     }
     unchecked <- is.na(q_child) | is.na(q_main)
     if (any(unchecked)) {
       warnings <- c(warnings, list(sprintf(
-        "The quadrat could not be compared for %d of %d link(s) to a main stem, because one of the two is not recorded.",
+        t("The quadrat could not be compared for %d of %d link(s) to a main stem, because one of the two is not recorded."),
         sum(unchecked), nrow(ok)
       )))
     }
@@ -463,7 +566,7 @@
     thin <- !is.na(f$stem_diameter) & f$stem_diameter < dbh_min
     if (any(thin)) {
       warnings <- c(warnings, list(sprintf(
-        "REVIEW: %d stem(s) have a main stem below %s cm at its last measurement: %s.",
+        t("REVIEW: %d stem(s) have a main stem below %s cm at its last measurement: %s."),
         sum(thin), dbh_min,
         shorten(sprintf("%s (%s cm)", name_link(ok[thin, ]), f$stem_diameter[thin]))
       )))
@@ -471,26 +574,38 @@
     dead <- f$stem_status %in% c("dead", "presumed_dead")
     if (any(dead)) {
       warnings <- c(warnings, list(sprintf(
-        "REVIEW: %d stem(s) have a main stem recorded as dead: %s.",
+        t("REVIEW: %d stem(s) have a main stem recorded as dead: %s."),
         sum(dead),
         shorten(sprintf("%s (%s)", name_link(ok[dead, ]), f$stem_status[dead]))
       )))
     }
   }
 
+  taxa <- rep(NA_character_, nrow(ok))
   if ("idtax_n" %in% names(data)) {
+    ident <- .fetch_stem_identification(ok$named_id, ok$main_idtax, con)
+    ok$main_idtax <- ident$idtax
+    links$main_idtax[is_ok] <- ident$idtax
+    links$main_source <- NA_character_
+    links$main_source[is_ok] <- ident$source
+    if (!is.null(attr(ident, "error"))) {
+      warnings <- c(warnings, list(sprintf(
+        t("The specimens linked to the stems in the database could not be read, so identifications were compared without them: %s"),
+        attr(ident, "error")
+      )))
+    }
     taxa <- .compare_main_stem_taxa(data$idtax_n[ok$row], ok$main_idtax, con_taxa)
     off <- taxa %in% "different"
     if (any(off)) {
       warnings <- c(warnings, list(sprintf(
-        "REVIEW: %d stem(s) have another identification than their main stem: %s. Check the tag, then the identification.",
+        t("REVIEW: %d stem(s) have another identification than their main stem: %s. Check the tag, then the identification."),
         sum(off), shorten(name_link(ok[off, ]))
       )))
     }
     near <- taxa %in% "compatible"
     if (any(near)) {
       warnings <- c(warnings, list(sprintf(
-        "%d stem(s) and their main stem are not identified to the same level, without contradiction: %s.",
+        t("%d stem(s) and their main stem are not identified to the same level, without contradiction: %s."),
         sum(near), shorten(name_link(ok[near, ]))
       )))
     }
@@ -499,15 +614,22 @@
   redirected <- ok$main_id != ok$named_id
   if (any(redirected)) {
     warnings <- c(warnings, list(sprintf(
-      "%d stem(s) name a secondary stem of the parent plot; they will be grouped under the main stem of that tree: %s.",
+      t("%d stem(s) name a secondary stem of the parent plot; they will be grouped under the main stem of that tree: %s."),
       sum(redirected), shorten(name_link(ok[redirected, ]))
     )))
   }
 
   warnings <- c(warnings, list(sprintf(
-    "main_stem_parent_tag links %d stem(s) to %d tree(s) of the parent plot(s), %d of them through their multi-stem group; stem_grouping will be set from it after the insert.",
+    t("main_stem_parent_tag links %d stem(s) to %d tree(s) of the parent plot(s), %d of them through their multi-stem group; stem_grouping will be set from it after the insert."),
     nrow(ok), length(unique(ok$main_id)), sum(ok$inherited)
   )))
 
-  list(errors = errors, warnings = warnings)
+  all_facts <- no_facts
+  if (!is.null(facts)) all_facts[is_ok, ] <- f[, names(no_facts)]
+  comparison <- rep(NA_character_, nrow(links))
+  comparison[is_ok] <- taxa
+
+  list(errors = errors, warnings = warnings,
+       links = .main_stem_link_table(data, links, child_quadrat, all_facts,
+                                     comparison, dbh_min, con_taxa))
 }

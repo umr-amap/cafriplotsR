@@ -392,6 +392,11 @@
       category = "Identification"
     ),
 
+    previous_smalltree_tag = list(
+      description = "For a recruit that was monitored as a small tree: its tag in the small-tree plot nested in this one (optional). Links the two rows of the stem, so that it is not counted as dead in the small-tree plot.",
+      category = "Identification"
+    ),
+
     # --- Additional columns for query output documentation ---
 
     # Individual identification (query output)

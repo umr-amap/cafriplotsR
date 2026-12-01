@@ -17,7 +17,7 @@ split_census_table(
   idtax_col = "idtax_n",
   typo_max_dist = 1L,
   recruit_tags = c("sequential", "decimal"),
-  exclude_status = "dead"
+  exclude_status = c("dead", "graduated")
 )
 
 \method{print}{census_split}(x, ...)
@@ -66,7 +66,8 @@ already in use and the real typos are lost in the noise. Pass
 }}
 
 \item{exclude_status}{Vital statuses to leave out of the missing-stem
-report; stems already recorded dead are not expected to reappear.}
+report; stems already recorded dead, or recruited in the plot theirs is
+nested in, are not expected to reappear.}
 
 \item{x}{A `census_split` object.}
 

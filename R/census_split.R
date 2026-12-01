@@ -478,6 +478,12 @@
     individuals$last_status <- status$last_status[match(individuals$id_n, status$id_n)]
   }
 
+  # The link is there as soon as the stem is recruited; the status only once it
+  # has been recomputed
+  graduated <- .fetch_graduations(individuals$id_n, actual_con)$id_n
+  individuals$last_status[individuals$id_n %in% graduated] <- "graduated"
+
+
   individuals
 }
 
@@ -577,7 +583,8 @@
 #'       same table.}
 #'   }
 #' @param exclude_status Vital statuses to leave out of the missing-stem
-#'   report; stems already recorded dead are not expected to reappear.
+#'   report; stems already recorded dead, or recruited in the plot theirs is
+#'   nested in, are not expected to reappear.
 #'
 #' @return An object of class `census_split`, a list with:
 #'   \describe{
@@ -640,7 +647,7 @@ split_census_table <- function(data,
                                idtax_col      = "idtax_n",
                                typo_max_dist  = 1L,
                                recruit_tags   = c("sequential", "decimal"),
-                               exclude_status = "dead") {
+                               exclude_status = c("dead", "graduated")) {
 
   if (!is.data.frame(data)) {
     stop("`data` must be a data frame.", call. = FALSE)

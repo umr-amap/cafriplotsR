@@ -11452,6 +11452,142 @@
     {
       "en": "Deselect all",
       "fr": "Tout désélectionner"
+    },
+    {
+      "en": "main_stem_parent_tag is not a tag number in %d row(s) (e.g. %s). It must hold the tag of the main stem in the parent plot.",
+      "fr": "main_stem_parent_tag n'est pas un numéro de tag dans %d ligne(s) (ex. %s). Cette colonne doit contenir le tag de la tige principale dans la parcelle englobante."
+    },
+    {
+      "en": "Stems of one multi-stem group name different main stems in the parent plot: %s.",
+      "fr": "Des tiges d'un même groupe multi-tiges désignent des tiges principales différentes dans la parcelle englobante : %s."
+    },
+    {
+      "en": "main_stem_parent_tag was not passed on to the other stems of a group whose main tag is used by several rows: %s.",
+      "fr": "main_stem_parent_tag n'a pas été étendu aux autres tiges d'un groupe dont le tag principal est utilisé par plusieurs lignes : %s."
+    },
+    {
+      "en": "main_stem_parent_tag is filled for plot(s) not linked to a parent plot as 'nested_subsample': %s. Set the parent plot first (launch_data_update_app()).",
+      "fr": "main_stem_parent_tag est rempli pour une ou des parcelles non liées à une parcelle englobante comme 'nested_subsample' : %s. Définissez d'abord la parcelle englobante (launch_data_update_app())."
+    },
+    {
+      "en": "The parent plot of %s has no stem this account can read, so main_stem_parent_tag cannot be resolved. Ask for access to the parent plot, or check that its stems are imported.",
+      "fr": "La parcelle englobante de %s n'a aucune tige lisible avec ce compte, main_stem_parent_tag ne peut donc pas être résolu. Demandez l'accès à la parcelle englobante, ou vérifiez que ses tiges sont importées."
+    },
+    {
+      "en": "%d stem(s) name a main stem that does not exist in the parent plot: %s.",
+      "fr": "%d tige(s) désignent une tige principale qui n'existe pas dans la parcelle englobante : %s."
+    },
+    {
+      "en": "%d stem(s) name a tag used by several stems of the parent plot: %s.",
+      "fr": "%d tige(s) désignent un tag utilisé par plusieurs tiges de la parcelle englobante : %s."
+    },
+    {
+      "en": "Could not check the quadrat, diameter and status of the main stems: %s",
+      "fr": "Impossible de vérifier le quadrat, le diamètre et le statut des tiges principales : %s"
+    },
+    {
+      "en": "REVIEW: %d stem(s) are not in the quadrat of their main stem: %s.",
+      "fr": "À VÉRIFIER : %d tige(s) ne sont pas dans le quadrat de leur tige principale : %s."
+    },
+    {
+      "en": "The quadrat could not be compared for %d of %d link(s) to a main stem, because one of the two is not recorded.",
+      "fr": "Le quadrat n'a pas pu être comparé pour %d des %d lien(s) vers une tige principale, car l'un des deux n'est pas enregistré."
+    },
+    {
+      "en": "REVIEW: %d stem(s) have a main stem below %s cm at its last measurement: %s.",
+      "fr": "À VÉRIFIER : %d tige(s) ont une tige principale de moins de %s cm à sa dernière mesure : %s."
+    },
+    {
+      "en": "REVIEW: %d stem(s) have a main stem recorded as dead: %s.",
+      "fr": "À VÉRIFIER : %d tige(s) ont une tige principale enregistrée comme morte : %s."
+    },
+    {
+      "en": "REVIEW: %d stem(s) have another identification than their main stem: %s. Check the tag, then the identification.",
+      "fr": "À VÉRIFIER : %d tige(s) ont une autre identification que leur tige principale : %s. Vérifiez le tag, puis l'identification."
+    },
+    {
+      "en": "%d stem(s) and their main stem are not identified to the same level, without contradiction: %s.",
+      "fr": "%d tige(s) et leur tige principale ne sont pas identifiées au même niveau, sans contradiction : %s."
+    },
+    {
+      "en": "%d stem(s) name a secondary stem of the parent plot; they will be grouped under the main stem of that tree: %s.",
+      "fr": "%d tige(s) désignent une tige secondaire de la parcelle englobante ; elles seront groupées sous la tige principale de cet arbre : %s."
+    },
+    {
+      "en": "main_stem_parent_tag links %d stem(s) to %d tree(s) of the parent plot(s), %d of them through their multi-stem group; stem_grouping will be set from it after the insert.",
+      "fr": "main_stem_parent_tag relie %d tige(s) à %d arbre(s) de la ou des parcelles englobantes, dont %d par leur groupe multi-tiges ; stem_grouping en sera déduit après l'insertion."
+    },
+    {
+      "en": "previous_smalltree_tag cannot be recorded: the database has no id_n_previous column yet. Apply inst/migrations/id_n_previous.R first.",
+      "fr": "previous_smalltree_tag ne peut pas être enregistré : la base n'a pas encore de colonne id_n_previous. Appliquez d'abord inst/migrations/id_n_previous.R."
+    },
+    {
+      "en": "previous_smalltree_tag is not a tag number in %d row(s) (e.g. %s).",
+      "fr": "previous_smalltree_tag n'est pas un numéro de tag dans %d ligne(s) (ex. %s)."
+    },
+    {
+      "en": "REVIEW: %d recruit(s) name a small tree recorded as dead: %s.",
+      "fr": "À VÉRIFIER : %d recrue(s) désignent un petit arbre enregistré comme mort : %s."
+    },
+    {
+      "en": "REVIEW: %d recruit(s) are not in the quadrat of the small tree they name: %s.",
+      "fr": "À VÉRIFIER : %d recrue(s) ne sont pas dans le quadrat du petit arbre qu'elles désignent : %s."
+    },
+    {
+      "en": "REVIEW: %d recruit(s) have another identification than the small tree they name: %s. Check the tag, then the identification.",
+      "fr": "À VÉRIFIER : %d recrue(s) ont une autre identification que le petit arbre qu'elles désignent : %s. Vérifiez le tag, puis l'identification."
+    },
+    {
+      "en": "previous_smalltree_tag links %d recruit(s) to the row they had as small trees; their multi-stem groups will follow.",
+      "fr": "previous_smalltree_tag relie %d recrue(s) à leur ligne de petit arbre ; leurs groupes multi-tiges suivront."
+    },
+    {
+      "en": "%d recruit(s) have a previous_smalltree_tag, but no plot nested in theirs can be read with this account: %s.",
+      "fr": "%d recrue(s) ont un previous_smalltree_tag, mais aucune parcelle incluse dans la leur n'est lisible avec ce compte : %s."
+    },
+    {
+      "en": "%d recruit(s) name a small-tree tag that does not exist in the nested plot: %s.",
+      "fr": "%d recrue(s) désignent un tag de petit arbre qui n'existe pas dans la parcelle incluse : %s."
+    },
+    {
+      "en": "%d recruit(s) name a small-tree tag used by several stems: %s.",
+      "fr": "%d recrue(s) désignent un tag de petit arbre utilisé par plusieurs tiges : %s."
+    },
+    {
+      "en": "%d recruit(s) name a small tree already recruited earlier: %s.",
+      "fr": "%d recrue(s) désignent un petit arbre déjà recruté auparavant : %s."
+    },
+    {
+      "en": "%d recruit(s) name the same small tree as another recruit: %s.",
+      "fr": "%d recrue(s) désignent le même petit arbre qu'une autre recrue : %s."
+    },
+    {
+      "en": "Could not check %s: %s",
+      "fr": "Impossible de vérifier %s : %s"
+    },
+    {
+      "en": " %d recruit(s) linked to the small tree they were.",
+      "fr": " %d recrue(s) reliée(s) au petit arbre qu'elles étaient."
+    },
+    {
+      "en": "%d row(s) have the status 'graduated': the stem was recruited in the plot this one is nested in.",
+      "fr": "%d ligne(s) ont le statut 'graduated' : la tige a été recrutée dans la parcelle englobante."
+    },
+    {
+      "en": "Download validation report (Excel)",
+      "fr": "Télécharger le rapport de validation (Excel)"
+    },
+    {
+      "en": "Identifications to check",
+      "fr": "Identifications à vérifier"
+    },
+    {
+      "en": "Stems identified otherwise than the main stem of their tree. 'different' is a contradiction; 'different level' is the same identification, more or less precise. The complete list is in the validation report.",
+      "fr": "Tiges identifiées autrement que la tige principale de leur arbre. 'different' est une contradiction ; 'different level' est la même identification, plus ou moins précise. La liste complète est dans le rapport de validation."
+    },
+    {
+      "en": "The specimens linked to the stems in the database could not be read, so identifications were compared without them: %s",
+      "fr": "Les spécimens liés aux tiges de la base n'ont pas pu être lus ; les identifications ont été comparées sans eux : %s"
     }
   ]
 }

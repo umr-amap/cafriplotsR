@@ -387,6 +387,13 @@ validate_individual_data <- function(individuals_data,
   )
   warnings <- c(warnings, conflict_check)  # Warnings for now, user can decide
 
+  main_stem_links <- NULL
+  multi_stems <- NULL
+  con_taxa <- if (any(c("multi_tiges_id", "main_stem_parent_tag") %in%
+                      names(validated_individuals))) {
+    tryCatch(call.mydb.taxa(), error = function(e) NULL)
+  }
+
   # 7. Multi-stem grouping (only when the staging column was mapped)
   if ("multi_tiges_id" %in% names(validated_individuals)) {
     cli::cli_alert_info("Checking multi-stem grouping...")
@@ -399,6 +406,14 @@ validate_individual_data <- function(individuals_data,
     )
     errors <- c(errors, stem_check$errors)
     warnings <- c(warnings, stem_check$warnings)
+    # Only documents the messages: not worth failing the validation
+    multi_stems <- tryCatch(
+      .multi_stem_table(validated_individuals, con_taxa),
+      error = function(e) {
+        message(hdr, " ERROR in .multi_stem_table: ", conditionMessage(e))
+        NULL
+      }
+    )
   }
 
   # 7b. Main stems in the parent plot (only when the staging column was mapped)
@@ -407,7 +422,7 @@ validate_individual_data <- function(individuals_data,
     main_stem_check <- tryCatch(
       .validate_main_stem_parent(
         validated_individuals, validated_features, con,
-        con_taxa = tryCatch(call.mydb.taxa(), error = function(e) NULL)
+        con_taxa = con_taxa
       ),
       error = function(e) {
         message(hdr, " ERROR in .validate_main_stem_parent: ", conditionMessage(e))
@@ -416,6 +431,7 @@ validate_individual_data <- function(individuals_data,
     )
     errors <- c(errors, main_stem_check$errors)
     warnings <- c(warnings, main_stem_check$warnings)
+    main_stem_links <- main_stem_check$links
   }
 
   # 8. Method-specific validation
@@ -554,7 +570,11 @@ validate_individual_data <- function(individuals_data,
       individuals = validated_individuals,
       features = validated_features
     ),
-    changes_made = all_changes
+    changes_made = all_changes,
+    details = list(
+      identifications = .identification_table(main_stem_links, multi_stems),
+      main_stem_links = main_stem_links
+    )
   )
 
   message(hdr, " validate_individual_data() complete — valid=", is_valid,

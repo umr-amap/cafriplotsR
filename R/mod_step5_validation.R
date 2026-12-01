@@ -316,6 +316,13 @@ mod_step5_validation_server <- function(id, data, mappings, config, con, i18n) {
           )
         },
 
+        # Report to keep once the app is closed
+        shiny::downloadButton(
+          session$ns("download_report"),
+          i18n()$t("Download validation report (Excel)"),
+          class = "btn-outline-primary"
+        ),
+
         # Errors table
         if (nrow(result$errors) > 0) {
           shiny::tagList(
@@ -337,6 +344,22 @@ mod_step5_validation_server <- function(id, data, mappings, config, con, i18n) {
               style = "color: #ffc107; margin-top: 30px;"
             ),
             DT::DTOutput(session$ns("warnings_table"))
+          )
+        },
+
+        # Identifications that differ within a tree
+        if (NROW(result$details$identifications) > 0) {
+          shiny::tagList(
+            shiny::h4(
+              shiny::icon("leaf", style = "color: #ffc107;"),
+              paste0(" ", i18n()$t("Identifications to check")),
+              style = "color: #ffc107; margin-top: 30px;"
+            ),
+            shiny::p(
+              i18n()$t("Stems identified otherwise than the main stem of their tree. 'different' is a contradiction; 'different level' is the same identification, more or less precise. The complete list is in the validation report."),
+              style = "color: #6c757d;"
+            ),
+            DT::DTOutput(session$ns("identifications_table"))
           )
         },
 
@@ -395,6 +418,39 @@ mod_step5_validation_server <- function(id, data, mappings, config, con, i18n) {
           backgroundColor = "#fffbf0"
         )
     })
+
+    # Identifications table
+    output$identifications_table <- DT::renderDT({
+      shiny::req(validation_result()$details$identifications)
+      x <- validation_result()$details$identifications
+      DT::datatable(
+        x[, c("row", "plot_name", "tag", "original_tax_name", "taxon",
+              "main_plot", "main_tag", "main_taxon", "main_identified_by",
+              "comparison")],
+        options = list(
+          pageLength = 10,
+          scrollX = TRUE,
+          dom = 'frtip'
+        ),
+        rownames = FALSE,
+        class = "display cell-border stripe"
+      ) %>%
+        DT::formatStyle(
+          "comparison",
+          target = "row",
+          backgroundColor = DT::styleEqual("different", "#fff3cd")
+        )
+    })
+
+    # Report
+    output$download_report <- shiny::downloadHandler(
+      filename = function() {
+        sprintf("validation_report_%s.xlsx", format(Sys.time(), "%Y%m%d_%H%M%S"))
+      },
+      content = function(file) {
+        writexl::write_xlsx(.validation_report_sheets(validation_result()), file)
+      }
+    )
 
     # Changes table
     output$changes_table <- DT::renderDT({

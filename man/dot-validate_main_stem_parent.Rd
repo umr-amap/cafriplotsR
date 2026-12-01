@@ -9,7 +9,8 @@
   features = NULL,
   con,
   con_taxa = NULL,
-  dbh_min = 10
+  dbh_min = 10,
+  i18n = NULL
 )
 }
 \arguments{
@@ -23,9 +24,14 @@ column is compared with the quadrat of the main stem.}
 \item{con_taxa}{Connection or pool to the taxa database, or \code{NULL}.}
 
 \item{dbh_min}{Diameter (cm) from which a stem belongs to the parent plot.}
+
+\item{i18n}{Translator object from shiny.i18n, or \code{NULL} to leave the
+messages in English.}
 }
 \value{
-List with \code{errors} and \code{warnings}.
+List with \code{errors}, \code{warnings} and \code{links}, the
+  complete table behind them (\code{.main_stem_link_table()}), or
+  \code{NULL} when no stem is linked.
 }
 \description{
 A link that cannot be resolved would be silently missing after the import,
