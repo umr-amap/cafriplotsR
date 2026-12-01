@@ -1,14 +1,14 @@
 # Design note — stems shared by nested inventories
 
-**Status:** small stem of a 1 ha tree (§3) IMPLEMENTED on branch
-`feature/nested-inventory-main-stem`; stem crossing 10 cm (§4) DESIGNED, no code
-written.
-**Discussion held:** 2026-09-07/08 (transcript lost, see §1) and 2026-11-30.
-**Deadline for §4:** before the first recensus of a small-tree plot, or of a
-1 ha plot containing one.
+**Status:** IMPLEMENTED on branch `feature/nested-inventory-main-stem`, both the
+small stem of a 1 ha tree (§3) and the stem crossing 10 cm (§4). The migration
+of §4, `inst/migrations/id_n_previous.R`, was applied on 2026-12-01.
+**Discussion held:** 2026-09-07/08 (transcript lost, see §1), 2026-11-30 and
+2026-12-01.
 
 **Related:** `inst/migrations/plot_hierarchy.R`, `R/main_stem_parent_link.R`,
-`R/openforis_small_tree_processing.R`, `R/stem_status_functions.R`,
+`R/stem_graduation.R`, `R/openforis_small_tree_processing.R`,
+`R/stem_status_functions.R`,
 `design_note_tag_identity.md`.
 
 ---
@@ -93,7 +93,7 @@ the OpenForis survey), the **distance to the main stem** would be stronger still
   `safe_delete_plot()` this is independent of `child_plots`: detaching a child
   plot does not detach its stems.
 
-## 4. Stem crossing 10 cm — designed, not built
+## 4. Stem crossing 10 cm — implemented
 
 ### Data
 
@@ -118,22 +118,31 @@ left on. The team must record the old tag at recruitment, and the two series
 should look different, since tag 45 can exist in both. Positions, once
 imported, give a second way to match.
 
+The old tag enters through `previous_smalltree_tag`, a staging column of the
+census import, filled on recruits only and looked up in the plots nested in the
+recruit's. Unlike `main_stem_parent_tag`, one that does not resolve stops the
+import: the stem would be counted as dead in one plot and as new in the other.
+
 ### Status
 
 `graduated` must be **derived** from `id_n_previous`, not recorded in the field:
 `compute_stem_vital_status()` recomputes statuses, overwrites them, and deletes
 those it can no longer justify, so a hand-typed one would not last.
 
-Rule: a small-tree row is `graduated` at every census dated on or after the first
-census of the row that names it, unless it was measured in the small-tree plot
-at that census.
+Rule: a small-tree row that another row names is `graduated` at every census after
+its last measurement, whatever other evidence there is: a death recorded in the
+small-tree sheet after the recruitment concerns the 1 ha row. The exception is a
+census that certainly ended before the recruitment. The stem was only missed
+there and is `alive`, unless explicitly recorded dead, which is a contradiction
+left to be seen. Dates are often known only to the year, so both are taken as
+intervals and an overlap counts as graduated.
 
-| Code | Today, for a crossed stem | Change |
+| Code | Before, for a crossed stem | Now |
 |---|---|---|
-| `compute_stem_vital_status()` | `presumed_dead`, then `dead` | derive `graduated` |
-| `compute_mortality()` | dead: it only looks at diameters | exit by growth, out of the deaths |
-| `query_plots()`, first/last census | kept in the plot | filter as for dead |
-| `split_census_table()` | missing stem at each recensus | add to `exclude_status` |
+| `compute_stem_vital_status()` | `presumed_dead`, then `dead` | `graduated` |
+| `compute_mortality()` | dead: it only looks at diameters | survivor, counted in `N_graduated` |
+| `query_plots()`, first/last census | kept in the plot | left out, as dead stems are |
+| `split_census_table()` | missing stem at each recensus | not expected (read from the link, without waiting for the status) |
 
 In the 1 ha plot it is an ordinary recruit and nothing changes.
 
@@ -157,18 +166,27 @@ A 1 ha stem that later shrinks below 10 cm stays in the 1 ha plot.
   repointed at its new row.
 - If a main small stem crosses, the stems grouped under its old row are
   repointed at its new one.
+- The old row stays a member of the group, as what the small-tree plot recorded
+  of that tree. A single-stem tree needs no group and gets none. Any count of the
+  stems of a tree across both plots must leave out rows another row names in
+  `id_n_previous`.
+
+Regrouping changes rows of the small-tree plot, so the import needs write access
+to it; without it, everything rolls back. Those rows are archived in
+`followup_updates_individuals` first.
 
 ## 5. Left open
 
-- **§4 as a whole:** migration, derived status, recruits import
-  (a `previous_smalltree_tag` staging column resolved in the child plots),
-  repointing.
-- **Consistency check:** `id_n_previous` must point into a `nested_subsample`
-  child of the stem's own plot, and `stem_grouping` must be one level. Spans
-  rows, so it belongs in `R/`, not in a CHECK.
-- **Census import:** `main_stem_parent_tag` is read by the import wizard only. New
-  small stems found at a recensus go through the census import, which does not
-  read it yet.
+- **`traitlist.factorlevels` of `stem_status`** (id_trait 107) reads `alive, dead,
+  presumed_dead`; `graduated` is to be added. Nothing that derives the status
+  reads it: it is shown as help, and checked when values are entered by hand.
+- **Both rows at the same campaign:** the diameter has to be given in both files;
+  the import does not copy it from one to the other.
+- **A crossing recorded after the import**, when the old tag was not noted:
+  `update_records()` accepts `id_n_previous`, but does not move the multi-stem
+  group. `check_nested_stem_links()` shows what is left.
+- **A main stem recruited in the same file** as the small stem that names it: not
+  found. Import the 1 ha recruits first.
 - **Already imported stems:** the wizard resolves the column for new
   individuals only. Not needed for Mbalmayo, not imported on 2026-11-30.
 - **Multi-stem step of the Feature Wizard:** it lists the tags of one plot, so it
