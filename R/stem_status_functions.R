@@ -21,7 +21,7 @@
 #' Compute stem vital status for specified individuals
 #'
 #' Derives a per-census vital status (\code{"alive"}, \code{"dead"},
-#' \code{"presumed_dead"}, or \code{NA}) for each specified stem, applying the
+#' \code{"presumed_dead"}, \code{"graduated"}, or \code{NA}) for each specified stem, applying the
 #' same evidence hierarchy and retroactive correction used in the bulk
 #' \file{workflow_stem_status.R}. Intended for incremental updates after new
 #' measurements or observations are added, and as a backend for the feature
@@ -43,6 +43,14 @@
 #' If a stem is classified as \code{"presumed_dead"} at census \emph{N} but
 #' has a recorded diameter at a later census \emph{N+k}, that earlier status
 #' is corrected to \code{"alive"} (the stem was just temporarily unmeasured).
+#'
+#' @section Stems recruited in the enclosing plot:
+#' A small tree that passed 10 cm has a new row in the plot its own is nested
+#' in, naming the old one in \code{id_n_previous}. The old row is
+#' \code{"graduated"} at every census after its last measurement, whatever the
+#' rules above made of its absence. A census that ended before the recruitment
+#' gives \code{"alive"}: the stem was only missed there, unless it was
+#' explicitly recorded dead.
 #'
 #' @param individual_ids Integer vector of individual IDs (\code{id_n} /
 #'   \code{id_data_individuals}).
@@ -68,7 +76,8 @@
 #'   \item{\code{census_name}}{Census label, e.g. \code{"census_1"}}
 #'   \item{\code{census_date}}{Date of census}
 #'   \item{\code{stem_vital_status}}{\code{"alive"}, \code{"dead"},
-#'     \code{"presumed_dead"}, or \code{NA} (before first measurement)}
+#'     \code{"presumed_dead"}, \code{"graduated"}, or \code{NA} (before first
+#'     measurement)}
 #'   \item{\code{missing}}{Logical — stem was reported missing at this census}
 #'   \item{\code{evidence_source}}{Human-readable summary of evidence used}
 #' }
@@ -468,6 +477,14 @@ compute_stem_vital_status <- function(
     dplyr::ungroup() %>%
     dplyr::mutate(missing = obs_missing | flag_k)
 
+  # ── 10c. Stems recruited in the enclosing plot ────────────────────────────
+
+  status_per_census <- .apply_graduation_status(
+    status_per_census,
+    graduations     = .fetch_graduations(individual_ids, con),
+    census_subplots = census_subplot_ids
+  )
+
   # ── 11. Add census subplot IDs and build output table ─────────────────────
 
   status_for_db <- status_per_census %>%
@@ -487,10 +504,11 @@ compute_stem_vital_status <- function(
     dplyr::mutate(evidence_source = stringr::str_squish(evidence_source))
 
   message(sprintf(
-    "Status summary — alive: %d | dead: %d | presumed_dead: %d | NA: %d",
+    "Status summary — alive: %d | dead: %d | presumed_dead: %d | graduated: %d | NA: %d",
     sum(status_for_db$stem_vital_status == "alive",         na.rm = TRUE),
     sum(status_for_db$stem_vital_status == "dead",          na.rm = TRUE),
     sum(status_for_db$stem_vital_status == "presumed_dead", na.rm = TRUE),
+    sum(status_for_db$stem_vital_status == "graduated",     na.rm = TRUE),
     sum(is.na(status_for_db$stem_vital_status))
   ))
 

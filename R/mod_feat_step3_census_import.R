@@ -254,6 +254,8 @@ mod_feat_step3_census_import_server <- function(id, selected_plots, con,
       synonyms$tag <- unique(c(synonyms$tag, "tag_number", "individual",
                                "tree_number", "numero", "num", "tree_id",
                                "ind", "arbre", "no_arbre"))
+      synonyms$previous_smalltree_tag <- c("old_smalltree_tag", "smalltree_tag",
+                                           "tag_petit_arbre", "ancien_tag_petit_arbre")
       auto <- .auto_match_columns(user_cols, synonyms)
 
       key_pick <- function(field, label) {
@@ -727,11 +729,16 @@ mod_feat_step3_census_import_server <- function(id, selected_plots, con,
 #' column is superseded and no longer maintained, so a file column naming a
 #' subplot belongs on the `quadrat` feature instead of here.
 #'
+#' `main_stem_parent_tag` and `previous_smalltree_tag` are not columns of the
+#' table: they name a stem of the enclosing or of the nested plot, and are
+#' resolved to `stem_grouping` and `id_n_previous`.
+#'
 #' @return Character vector of column names.
 #' @keywords internal
 #' @export
 .census_individual_fields <- function() {
   c("idtax_n", "original_tax_name", "multi_tiges_id",
+    "main_stem_parent_tag", "previous_smalltree_tag",
     "herbarium_nbe_char", "herbarium_nbe_type")
 }
 
@@ -922,7 +929,8 @@ mod_feat_step3_census_import_server <- function(id, selected_plots, con,
     stringsAsFactors       = FALSE
   )
   for (f in c("idtax_n", "original_tax_name", "herbarium_nbe_char",
-              "herbarium_nbe_type", "multi_tiges_id")) {
+              "herbarium_nbe_type", "multi_tiges_id",
+              "main_stem_parent_tag", "previous_smalltree_tag")) {
     if (f %in% names(rec)) recruits[[f]] <- rec[[f]]
   }
 

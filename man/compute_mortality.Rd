@@ -25,6 +25,11 @@ A list with:
 Calculates mortality and recruitment rates between successive censuses
 for plots with multiple census records.
 }
+\details{
+A small tree recruited in the plot its own is nested in (`id_n_previous`) is
+no longer measured in its own plot, but did not die. It is counted as a
+survivor of the interval in which it left, and in `N_graduated`.
+}
 \examples{
 \dontrun{
 # Compute mortality for specific plots

@@ -351,6 +351,34 @@
       errors   <- c(errors, stem_check$errors)
       warnings <- c(warnings, stem_check$warnings)
     }
+
+    # Links to a stem of the enclosing plot (main stem) or of a nested one (the
+    # same stem, when it was a small tree). Both are refused when they cannot be
+    # checked: a link that is missing after the import goes unnoticed.
+    link_checks <- list(main_stem_parent_tag   = .validate_main_stem_parent,
+                        previous_smalltree_tag = .validate_previous_stems)
+    filled <- Filter(function(col) {
+      col %in% names(recruits) && any(!is.na(.normalize_tag(recruits[[col]])))
+    }, names(link_checks))
+    if (length(filled) > 0) {
+      quadrat <- data[data$trait_name %in% "quadrat", , drop = FALSE]
+      features <- data.frame(plot_name = as.character(quadrat$plot_name),
+                             tag = as.character(quadrat$tag),
+                             quadrat = as.character(quadrat$traitvalue_char),
+                             stringsAsFactors = FALSE)
+      con_taxa <- tryCatch(call.mydb.taxa(), error = function(e) NULL)
+      for (col in filled) {
+        link_check <- tryCatch(
+          link_checks[[col]](recruits, features, con, con_taxa, i18n = i18n),
+          error = function(e) list(
+            errors = list(sprintf(t("Could not check %s: %s"), col, e$message)),
+            warnings = list()
+          )
+        )
+        errors   <- c(errors, link_check$errors)
+        warnings <- c(warnings, link_check$warnings)
+      }
+    }
   }
 
   # ---- what the split flagged -------------------------------------------
@@ -444,7 +472,8 @@
 #' @param i18n Optional translator.
 #'
 #' @return List with `success`, `dry_run`, counts (`n_census_records`,
-#'   `n_recruits`, `n_stem_grouping`, `n_measurements`) and a `message`.
+#'   `n_recruits`, `n_stem_grouping`, `n_graduated`, `n_measurements`) and a
+#'   `message`.
 #' @keywords internal
 #' @export
 .execute_census_import <- function(data, config, con, dry_run = TRUE, i18n = NULL) {
@@ -496,6 +525,7 @@
   today <- Sys.Date()
   n_grouped <- 0L
   n_revised <- 0L
+  n_graduated <- 0L
 
   tryCatch({
     DBI::dbBegin(actual_con)
@@ -526,6 +556,12 @@
       n_grouped <- .apply_stem_grouping(recruits, new_individuals, actual_con)
       if (n_grouped > 0) {
         cli::cli_alert_success("Grouped {n_grouped} secondary stem{?s}")
+      }
+
+      # ---- 3b. stems monitored as small trees until now -------------------
+      n_graduated <- .apply_previous_stems(recruits, new_individuals, actual_con)
+      if (n_graduated > 0) {
+        cli::cli_alert_success("Linked {n_graduated} recruit{?s} to their small-tree row")
       }
     }
 
@@ -601,6 +637,10 @@
     if (n_grouped > 0) {
       msg <- paste0(msg, sprintf(t(" %d stem(s) grouped as multi-stems."), n_grouped))
     }
+    if (n_graduated > 0) {
+      msg <- paste0(msg, sprintf(t(" %d recruit(s) linked to the small tree they were."),
+                                 n_graduated))
+    }
     if (n_revised > 0) {
       msg <- paste0(msg, sprintf(t(" %d identification(s) revised."), n_revised))
     }
@@ -614,6 +654,7 @@
       n_census_records  = n_census,
       n_recruits        = if (is.null(new_individuals)) 0L else nrow(new_individuals),
       n_stem_grouping   = n_grouped,
+      n_graduated       = n_graduated,
       n_measurements    = nrow(inserted_ids),
       n_subplot_records = nrow(inserted_ids),
       n_people_records  = 0L,

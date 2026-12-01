@@ -161,6 +161,7 @@ mod_feat_step3_stem_status_server <- function(id, selected_plots, con, i18n) {
       n_alive         <- sum(res$stem_vital_status == "alive",         na.rm = TRUE)
       n_dead          <- sum(res$stem_vital_status == "dead",          na.rm = TRUE)
       n_presumed_dead <- sum(res$stem_vital_status == "presumed_dead", na.rm = TRUE)
+      n_graduated     <- sum(res$stem_vital_status == "graduated",     na.rm = TRUE)
       n_na            <- sum(is.na(res$stem_vital_status))
       n_corrected     <- sum(stringr::str_detect(
         res$evidence_source, "corrected: remeasured at later census"
@@ -212,6 +213,18 @@ mod_feat_step3_stem_status_server <- function(id, selected_plots, con, i18n) {
           ))
         ),
 
+        if (n_graduated > 0) {
+          shiny::div(
+            class = "alert alert-info",
+            style = "margin-top: 15px;",
+            shiny::icon("arrow-up"), " ",
+            sprintf(
+              i18n()$t("%d row(s) have the status 'graduated': the stem was recruited in the plot this one is nested in."),
+              n_graduated
+            )
+          )
+        },
+
         if (n_corrected > 0) {
           shiny::div(
             class = "alert alert-info",
@@ -259,8 +272,8 @@ mod_feat_step3_stem_status_server <- function(id, selected_plots, con, i18n) {
         DT::formatStyle(
           "stem_vital_status",
           backgroundColor = DT::styleEqual(
-            c("alive", "dead", "presumed_dead", NA),
-            c("#d4edda",  "#f8d7da",  "#fff3cd",     "#f8f9fa")
+            c("alive", "dead", "presumed_dead", "graduated", NA),
+            c("#d4edda",  "#f8d7da",  "#fff3cd",     "#d1ecf1",   "#f8f9fa")
           )
         ) %>%
         DT::formatStyle(

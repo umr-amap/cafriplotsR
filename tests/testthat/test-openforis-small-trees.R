@@ -834,3 +834,28 @@ test_that("two stems sharing a tag keep their own quadrat in the individuals", {
                            res$individuals$tag == 4, ]
   expect_setequal(ind$quadrat, c("9_D", "13_C"))
 })
+
+test_that("a main stem stated in the comment becomes main_stem_parent_tag", {
+  skip_if_not_installed("writexl")
+  dir <- withr::local_tempdir()
+  write_small_tree_export(dir)
+  trees <- as.data.frame(readxl::read_excel(file.path(dir, "tree_list.xlsx")))
+  trees$comment <- c("Tige principale : 258", NA, "Tige tag 166",
+                     "Tige principale encore a recruter", NA, NA)
+  writexl::write_xlsx(trees, file.path(dir, "tree_list.xlsx"))
+
+  res <- suppressWarnings(suppressMessages(
+    process_openforis_small_trees(data_dir = dir)
+  ))
+  ind <- res$individuals
+  expect_equal(
+    ind$main_stem_parent_tag[ind$tag == "1" &
+                               ind$plot_name == "mbalmayo001_smalltree"],
+    "258"
+  )
+  expect_equal(sum(!is.na(ind$main_stem_parent_tag)), 1L)
+  expect_equal(res$summary$n_main_stem_in_parent, 1L)
+  expect_true("main_stem_parent_tag" %in% names(res$individuals_wide))
+  # The comment is kept as an observation
+  expect_true("Tige principale : 258" %in% res$measurements$traitvalue_char)
+})

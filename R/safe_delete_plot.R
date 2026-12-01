@@ -52,6 +52,15 @@
 #' This section is a no-op on a database where the hierarchy migration has not
 #' been applied.
 #'
+#' @section Individuals pointing at the deleted ones:
+#' A stem of a plot that is kept can name a deleted individual: a small tree can
+#' be a secondary stem (\code{stem_grouping}) of a tree of the 1 ha plot its own
+#' plot is nested in, or have been that tree before it was re-tagged
+#' (\code{id_n_previous}, where the column exists). \code{linked_individuals}
+#' decides what happens, as in \code{\link{safe_delete_individuals}}. It is
+#' independent of \code{child_plots}, which only governs the link between the
+#' plots: detaching a child plot does not detach its stems.
+#'
 #' @param plot_ids Integer vector. Plot ID(s) to delete (id_liste_plots)
 #' @param con Database connection. If NULL, will connect automatically.
 #' @param dry_run Logical. If TRUE, shows what would be deleted without deleting.
@@ -74,6 +83,11 @@
 #' @param row_batch_size Integer. Number of rows deleted per SQL statement within
 #'   each plot batch. Default 2000.
 #' @param verbose Logical. Show detailed progress? Default TRUE.
+#' @param linked_individuals Character. What to do about individuals of other
+#'   plots whose \code{stem_grouping} or \code{id_n_previous} names a deleted
+#'   one: \code{"stop"} (default, refuse; a dry run only reports them) or
+#'   \code{"detach"} (keep them, clear the link). Ignored when
+#'   \code{delete_individuals = FALSE}.
 #'
 #' @return List with deletion summary (invisible)
 #'
@@ -121,7 +135,8 @@ safe_delete_plot <- function(plot_ids,
                              child_plots = c("stop", "detach", "delete"),
                              plot_batch_size = 1L,
                              row_batch_size = 2000L,
-                             verbose = TRUE) {
+                             verbose = TRUE,
+                             linked_individuals = c("stop", "detach")) {
 
   # Validate inputs
   if (length(plot_ids) == 0 || any(is.na(plot_ids))) {
@@ -129,6 +144,7 @@ safe_delete_plot <- function(plot_ids,
   }
 
   child_plots <- match.arg(child_plots)
+  linked_individuals <- match.arg(linked_individuals)
 
   if (is.null(con)) {
     con <- call.mydb()
@@ -184,7 +200,8 @@ safe_delete_plot <- function(plot_ids,
       plots                = 0L
     ),
     detached = list(
-      child_plots = 0L
+      child_plots = 0L,
+      individuals = NULL
     ),
     errors = list()
   )
@@ -367,6 +384,14 @@ safe_delete_plot <- function(plot_ids,
     }
   }
 
+  # ===== STEP 2c: Individuals of other plots pointing at deleted ones =====
+  linked <- data.frame()
+  if (delete_individuals && n_individuals > 0) {
+    linked <- .find_individuals_linked_to_plots(valid_plot_ids, con)
+    summary$counts$linked_individuals <- length(unique(linked$id_n))
+    .report_linked_individuals(linked, linked_individuals)
+  }
+
   # ===== STEP 3: Dry-run exit =====
   if (dry_run) {
     cli::cli_alert_info("This was a DRY-RUN - nothing was deleted")
@@ -379,6 +404,10 @@ safe_delete_plot <- function(plot_ids,
       )
     }
     return(invisible(summary))
+  }
+
+  if (nrow(linked) > 0 && linked_individuals == "stop") {
+    .refuse_linked_individuals(linked)
   }
 
   # ===== STEP 4: Confirmation =====
@@ -400,6 +429,11 @@ safe_delete_plot <- function(plot_ids,
          ({.field parent_relation} lost, the plots kept)"
       )
     }
+    if (nrow(linked) > 0) {
+      cli::cli_alert_warning(
+        "{length(unique(linked$id_n))} individual{?s} of other plots will lose {?its/their} link"
+      )
+    }
 
     confirm <- choose_prompt(message = "Are you ABSOLUTELY SURE you want to delete this data?")
     if (!confirm) {
@@ -419,6 +453,15 @@ safe_delete_plot <- function(plot_ids,
     on.exit(pool::poolReturn(raw_con), add = TRUE)
   } else {
     raw_con <- con
+  }
+
+  # Before anything is deleted, so a refusal leaves the database as it was
+  if (nrow(linked) > 0) {
+    .detach_linked_individuals(linked, raw_con)
+    summary$detached$individuals <- linked
+    cli::cli_alert_success(
+      "Cleared the link of {length(unique(linked$id_n))} individual{?s} of other plots"
+    )
   }
 
   # Helper: batch-delete by explicit ID list

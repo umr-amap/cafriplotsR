@@ -206,17 +206,22 @@ import_individual_data <- function(individuals_data,
       }
     }
 
-    # Step 3b: Turn the multi_tiges_id tags into stem_grouping ids
+    # Step 3b: Turn the main stem tags (multi_tiges_id, or main_stem_parent_tag
+    # for a tree of the parent plot) into stem_grouping ids
     n_grouped <- 0L
-    if ("multi_tiges_id" %in% names(individuals_with_plot_id)) {
-      n_secondary <- sum(!is.na(suppressWarnings(
-        as.numeric(individuals_with_plot_id$multi_tiges_id)
-      )))
+    if (any(c("multi_tiges_id", "main_stem_parent_tag") %in%
+            names(individuals_with_plot_id))) {
+      names_main <- function(col) {
+        if (!col %in% names(individuals_with_plot_id)) return(FALSE)
+        !is.na(.tag_numeric(.normalize_tag(individuals_with_plot_id[[col]])))
+      }
+      n_secondary <- sum(names_main("multi_tiges_id") |
+                           names_main("main_stem_parent_tag"))
       if (dry_run) {
         if (progress && n_secondary > 0) {
           cli::cli_h2("Step 3b: Preview - Would set stem_grouping")
           cli::cli_alert_info(
-            "Would resolve {n_secondary} multi_tiges_id tag{?s} to stem_grouping"
+            "Would resolve the main stem of {n_secondary} stem{?s} to stem_grouping"
           )
         }
       } else if (n_secondary > 0) {
@@ -459,6 +464,11 @@ import_individual_data <- function(individuals_data,
 #' already in the plot — and written in a single UPDATE inside the same
 #' transaction.
 #'
+#' \code{main_stem_parent_tag}, when present, names a tag of the plot this one
+#' is nested in and takes precedence: the stem, and every stem of its
+#' multi-stem group, points at the main stem in the parent plot (see
+#' \code{\link{.resolve_main_stems}}).
+#'
 #' Rows whose parent cannot be resolved are left ungrouped and reported;
 #' \code{\link{validate_individual_data}} flags them as errors beforehand.
 #'
@@ -473,12 +483,32 @@ import_individual_data <- function(individuals_data,
 .apply_stem_grouping <- function(individuals_data, individuals_id_data, con,
                                  progress = TRUE) {
 
-  if (!"multi_tiges_id" %in% names(individuals_data)) return(0L)
+  if (!any(c("multi_tiges_id", "main_stem_parent_tag") %in%
+           names(individuals_data))) {
+    return(0L)
+  }
+
+  # Main stems in the parent plot, by row of individuals_data
+  main_id <- rep(NA_integer_, nrow(individuals_data))
+  unresolved_main <- 0L
+  if ("main_stem_parent_tag" %in% names(individuals_data)) {
+    links <- .resolve_main_stems(individuals_data, con)$links
+    main_id[links$row] <- links$main_id
+    unresolved_main <- sum(is.na(links$main_id))
+  }
+  if (unresolved_main > 0 && progress) {
+    cli::cli_alert_warning(
+      "{unresolved_main} main stem{?s} not found in the parent plot"
+    )
+  }
+  if (!"multi_tiges_id" %in% names(individuals_data)) {
+    individuals_data$multi_tiges_id <- NA_character_
+  }
 
   # Labels, not numbers: a stem can hang off recruit 22.10, which is not 22.1
   parent_tag <- .normalize_tag(individuals_data$multi_tiges_id)
   parent_tag[is.na(.tag_numeric(parent_tag))] <- NA_character_
-  secondary <- which(!is.na(parent_tag))
+  secondary <- which(!is.na(parent_tag) | !is.na(main_id))
   if (length(secondary) == 0) return(0L)
 
   plot <- as.character(individuals_data$plot_name)
@@ -489,6 +519,10 @@ import_individual_data <- function(individuals_data,
   batch_keys <- paste(individuals_id_data$plot_name,
                       .individual_tag_key(individuals_id_data))
   parent_id <- individuals_id_data$id_individuals[match(parent_keys, batch_keys)]
+
+  # A main stem in the parent plot wins over the leader of the group
+  in_parent_plot <- !is.na(main_id[secondary])
+  parent_id[in_parent_plot] <- main_id[secondary][in_parent_plot]
 
   # Parents already in the plot
   if (anyNA(parent_id)) {

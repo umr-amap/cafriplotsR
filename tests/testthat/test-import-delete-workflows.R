@@ -50,7 +50,8 @@ test_that("safe_delete_plot validates inputs and connection state before queryin
 test_that("safe_delete_plot returns a dry-run summary with related counts", {
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
-    test_connection = function(con) TRUE
+    test_connection = function(con) TRUE,
+    .find_individuals_linked_to_plots = function(plot_ids, con) data.frame()
   )
   testthat::local_mocked_bindings(
     .package = "DBI",

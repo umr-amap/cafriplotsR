@@ -15,7 +15,8 @@ safe_delete_plot(
   child_plots = c("stop", "detach", "delete"),
   plot_batch_size = 1L,
   row_batch_size = 2000L,
-  verbose = TRUE
+  verbose = TRUE,
+  linked_individuals = c("stop", "detach")
 )
 }
 \arguments{
@@ -51,6 +52,12 @@ Reduce to 1 (default) for very large plots to avoid memory/query size issues.}
 each plot batch. Default 2000.}
 
 \item{verbose}{Logical. Show detailed progress? Default TRUE.}
+
+\item{linked_individuals}{Character. What to do about individuals of other
+plots whose \code{stem_grouping} or \code{id_n_previous} names a deleted
+one: \code{"stop"} (default, refuse; a dry run only reports them) or
+\code{"detach"} (keep them, clear the link). Ignored when
+\code{delete_individuals = FALSE}.}
 }
 \value{
 List with deletion summary (invisible)
@@ -107,6 +114,17 @@ parent link is cleared before the plots are removed, in every mode.
 
 This section is a no-op on a database where the hierarchy migration has not
 been applied.
+}
+
+\section{Individuals pointing at the deleted ones}{
+
+A stem of a plot that is kept can name a deleted individual: a small tree can
+be a secondary stem (\code{stem_grouping}) of a tree of the 1 ha plot its own
+plot is nested in, or have been that tree before it was re-tagged
+(\code{id_n_previous}, where the column exists). \code{linked_individuals}
+decides what happens, as in \code{\link{safe_delete_individuals}}. It is
+independent of \code{child_plots}, which only governs the link between the
+plots: detaching a child plot does not detach its stems.
 }
 
 \examples{

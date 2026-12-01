@@ -11,7 +11,8 @@ safe_delete_individuals(
   con = NULL,
   dry_run = TRUE,
   force = FALSE,
-  verbose = TRUE
+  verbose = TRUE,
+  linked_individuals = c("stop", "detach")
 )
 }
 \arguments{
@@ -33,6 +34,10 @@ Default TRUE for safety.}
 **USE WITH EXTREME CAUTION!**}
 
 \item{verbose}{Logical. Show detailed progress? Default TRUE.}
+
+\item{linked_individuals}{Character. What to do about individuals outside the
+deletion set whose \code{stem_grouping} or \code{id_n_previous} names a
+deleted one: \code{"stop"} (default) or \code{"detach"}.}
 }
 \value{
 List with deletion summary (invisible)
@@ -55,6 +60,24 @@ correct order to respect foreign key constraints:
 - Uses database transaction (rolls back on error)
 - Detailed logging of each step
 }
+\section{Individuals pointing at the deleted ones}{
+
+\code{data_individuals.stem_grouping} holds the \code{id_n} of the main stem,
+which may be in another plot: a small tree can be a secondary stem of a tree
+of the 1 ha plot its own plot is nested in. \code{id_n_previous}, where the
+column exists, holds the \code{id_n} the same stem had before. Deleting the
+stem they name would leave them pointing at nothing, and
+\code{linked_individuals} decides what happens instead:
+\describe{
+  \item{\code{"stop"}}{(default) Refuse while any individual outside the
+    deletion set points into it, and name them.}
+  \item{\code{"detach"}}{Keep them and clear the pointer. They are listed in
+    \code{summary$detached}.}
+}
+A dry run reports them either way. Only individuals this account can read
+are seen: run it with access to the nested plots too.
+}
+
 \examples{
 \dontrun{
 con <- call.mydb()

@@ -482,6 +482,7 @@ reference:
       - check_taxa_permissions
       - check_hierarchy_consistency
       - check_plot_hierarchy_consistency
+      - check_nested_stem_links
       - check_table_idtax_staleness
       - get_table_idtax_metadata
       - print_user_access_summary

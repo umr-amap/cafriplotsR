@@ -226,9 +226,12 @@ A list with components:
     original_tax_name, idtax_n, tax_appendix, herbarium_nbe_char,
     herbarium_nbe_type, position_x, position_y, multi_stem,
     number_multi_stem, multi_tiges_id (tag of the main stem, NA for the main
-    stem itself). The two position columns are part of the form but the
-    small-tree protocol does not map stems, so in practice they arrive
-    empty. \code{herbarium_nbe_char} is repeated on every individual
+    stem itself), and, when a comment states it (\code{"Tige principale :
+    258"}), main_stem_parent_tag: the tag of the main stem in the
+    \strong{parent} plot, for a stem of a tree tagged there. The two
+    position columns are part of the form but not filled in it: the positions
+    of small trees are estimated separately and imported from another source,
+    so here they arrive empty. \code{herbarium_nbe_char} is repeated on every individual
     identified as the species of a voucher, while \code{herbarium_nbe_type}
     names each specimen once, on the individual it was collected from.
     \code{idtax_n} is copied from the OpenForis \code{species_code}
