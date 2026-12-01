@@ -80,12 +80,21 @@
 
 ### New Features
 
+* **A small tree recruited in the 1 ha plot keeps its history, and is no longer counted as dead** (`R/stem_graduation.R`, `R/census_import_transaction.R`, `R/stem_status_functions.R`, `R/growth_census_functions.R`, `R/census_split.R`, `R/functions_manip_db.R`) - a stem passing 10 cm gets a new tag and a new row in the 1 ha plot; nothing linked the two rows, and the small-tree row read as dead
+  - `data_individuals.id_n_previous`, on the new row, names the old one. Migration `inst/migrations/id_n_previous.R`, `dry_run = TRUE` by default, **applied 2026-12-01**
+  - New census import column `previous_smalltree_tag`, the tag the recruit had in the plot nested in this one. An unresolved, repeated or already used tag is an error; another quadrat, another taxon or a tree recorded as dead are warnings
+  - Multi-stem groups follow: the main stem is the one in the 1 ha plot. Rows changed in the nested plot are archived first, and a row the account may not change rolls the whole import back
+  - New status `"graduated"`, derived by `compute_stem_vital_status()` and never entered by hand. A census that ended before the recruitment becomes `"alive"`: the stem was only missed there
+  - `compute_mortality()` counts these stems as survivors and adds `N_graduated`; `query_plots()` leaves them out of the first or last census, as it does dead stems; `split_census_table()` no longer expects them
+  - `check_nested_stem_links()` reports broken links: groups that dangle, chain or name an unrelated plot, and previous rows not in a nested plot
+  - The census import also reads `main_stem_parent_tag`, for small stems found at a recensus
+
 * **Small stems can be linked to a tree of the plot theirs is nested in** (`R/main_stem_parent_link.R`, `R/import_individuals_validation.R`, `R/import_individuals_with_transactions.R`, `R/import_column_mapping.R`) - a small-tree plot (2 <= D < 10 cm) holds secondary stems of trees whose main stem is tagged in the 1 ha plot. `multi_tiges_id` could not say so: it names a tag of the stem's own plot, and both plots number their tags from 1
   - New import column `main_stem_parent_tag`, always read as a tag of the **parent** plot. It is not a database column: the import resolves it to `stem_grouping`. Offered by `launch_import_wizard()` where the plot hierarchy exists, and by the individuals template
   - Every stem of a multi-stem group points at the 1 ha stem, not at the leader of its small-tree group; a tag naming a secondary stem of the 1 ha plot leads to its main stem. `stem_grouping` never chains
   - Validation refuses a tag that is absent, used twice, or in a parent plot the account cannot read, and groups naming different trees. Another quadrat, another accepted taxon, a main stem below 10 cm or recorded dead are warnings to review
   - `process_openforis_small_trees()` fills it from comments reading `Tige principale N` and nothing else, and lists the comments that mention a main stem without a readable tag
-  - Design and what remains to be done for stems crossing 10 cm: `inst/docs/design_note_nested_inventories.md`
+  - Design: `inst/docs/design_note_nested_inventories.md`
 
 * **Select or deselect every backbone-suggested synonymy at once** (`R/mod_taxa_add.R`) - in `launch_taxo_backbone_app()`, step 5 of adding a taxon now has *Select all* / *Deselect all* links above the "Synonymies suggested by the backbones" checkboxes, so a long list of candidates (e.g. the *Monechma* names sunk into *Justicia*) no longer has to be ticked one by one
 
