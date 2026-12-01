@@ -317,9 +317,12 @@ import_plot_metadata <- function(data,
             dplyr::left_join(plot_id_data, by = "plot_name")
 
           # Insert using add_subplot_features
+          date_cols <- intersect(c("year", "month", "day"), names(feature_df))
           tryCatch({
             add_subplot_features(
               new_data = feature_df,
+              col_names_select = date_cols,
+              col_names_corresp = date_cols,
               id_plot_name = "id_liste_plots",
               subplottype_field = feature_type,
               add_data = TRUE,
@@ -952,7 +955,15 @@ DBI::dbDisconnect(con)
 
       # Extract feature values (one row per plot)
       feature_values <- data %>%
-        dplyr::select("plot_name", dplyr::all_of(feature_type)) %>%
+        dplyr::select("plot_name", dplyr::all_of(feature_type))
+
+      # An undated census cannot be placed in time: give it the date of its
+      # own plot
+      if (feature_type == "census") {
+        feature_values <- dplyr::bind_cols(feature_values, .plot_date_parts(data))
+      }
+
+      feature_values <- feature_values %>%
         dplyr::filter(!is.na(!!rlang::sym(feature_type)) & !!rlang::sym(feature_type) != "")
 
       if (nrow(feature_values) == 0) {

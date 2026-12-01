@@ -385,6 +385,12 @@
 
 ### Bug Fixes
 
+* **Importing plots no longer records their census twice** (`R/plot_census_records.R`, `R/import_with_transactions.R`, `R/mod_census_information.R`, `R/mod_feat_step5_validation.R`, `R/functions_manip_db.R`) - a `census` column in the plot metadata stored an undated census, and the census step that follows added a second one
+  - The census takes the date of its own plot; the census step gave the date of one plot to all of them
+  - The census step completes an existing census, adds all the people of each role (it kept the first only), and writes everything or nothing
+  - The feature wizard refuses a census number that already exists or is repeated in the file, and warns of a census without a year; people go to the right census when a file holds several per plot
+  - `query_plots()` counts a duplicated census once, uses its dated record and names the plots concerned
+
 * **`query_plots(traits_to_genera = TRUE)`: `taxa_sd_wood_density` keeps the observed SD of the taxon** (`R/functions_manip_db.R`) - the BIOMASS `sd_10` default (species 0.0708, genus 0.0941, family 0.1234) overwrote the SD computed from the database for every species- and genus-level stem, whatever the number of measures: *Xylopia aethiopica*, 14 values and an observed SD of about 0.10, got 0.0708 like a species measured once. The observed SD is now kept when it is based on at least 10 values (the threshold `sd_10` is itself defined on) and was computed at the same taxonomic level as the mean; otherwise the BIOMASS default for that level is used. `source_taxa_sd_wood_density` now records which (`observed_species`, `observed_genus`, `biomass_default_species`, ...). `taxa_sd_wood_density_plot_level` no longer leaks into the output (a missing `-` in a `select()`)
 
 * **Feature wizard, individual measurements: a column set as features_field is no longer lost before the import** (`R/mod_feat_step3_measurements.R`, `R/mod_feat_step6_import.R`, `R/shiny_app_feature_wizard.R`) - a long-format import with `height_of_stem_diameter` set to "Use as features_field" wrote 3,670 diameters without their point of measurement, and said nothing. Step 3 could lose the choice in two ways

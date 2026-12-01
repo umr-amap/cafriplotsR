@@ -796,40 +796,6 @@ mod_feat_step5_validation_server <- function(id, matched_data, feature_config, s
               ))
             }
 
-            # Check for duplicate census numbers per plot
-            if ("id_liste_plots" %in% names(data)) {
-              tryCatch({
-                existing_censuses <- DBI::dbGetQuery(con(), sprintf(
-                  "SELECT sp.id_table_liste_plots, sp.typevalue as census
-                   FROM data_liste_sub_plots sp
-                   JOIN subplotype_list spl ON sp.id_type_sub_plot = spl.id_subplotype
-                   WHERE spl.type = 'census'
-                     AND sp.id_table_liste_plots IN (%s)",
-                  paste(unique(data$id_liste_plots[!is.na(data$id_liste_plots)]), collapse = ",")
-                ))
-
-                for (i in seq_len(nrow(data))) {
-                  plot_id <- data$id_liste_plots[i]
-                  census_num <- data$census[i]
-                  if (!is.na(plot_id) && !is.na(census_num)) {
-                    existing <- existing_censuses[
-                      existing_censuses$id_table_liste_plots == plot_id &
-                      existing_censuses$census == census_num, ]
-                    if (nrow(existing) > 0) {
-                      warnings <- rbind(warnings, data.frame(
-                        row = i, column = "census",
-                        warning = sprintf(
-                          i18n()$t("Census %d already exists for this plot. It will be duplicated."),
-                          census_num),
-                        stringsAsFactors = FALSE
-                      ))
-                    }
-                  }
-                }
-              }, error = function(e) {
-                cli::cli_alert_warning("Could not check existing censuses: {e$message}")
-              })
-            }
           } else {
             errors <- rbind(errors, data.frame(
               row = 0, column = "census",
@@ -837,6 +803,49 @@ mod_feat_step5_validation_server <- function(id, matched_data, feature_config, s
               stringsAsFactors = FALSE
             ))
           }
+        }
+
+        # 2b-bis. Same census twice. A census can also be chosen as an ordinary
+        # feature, so this does not depend on the mode.
+        if (mode %in% c("new_census", "add_features") &&
+            all(c("census", "id_liste_plots") %in% names(data))) {
+          tryCatch({
+            check <- .check_new_censuses(
+              data, .fetch_census_subplots(data$id_liste_plots, con()))
+
+            if (length(check$exists) > 0) {
+              errors <- rbind(errors, data.frame(
+                row = check$exists, column = "census",
+                issue = sprintf(
+                  i18n()$t("Census %s already exists for this plot. To change its date or its people, use the data update app."),
+                  data$census[check$exists]),
+                stringsAsFactors = FALSE
+              ))
+            }
+            if (length(check$repeated) > 0) {
+              errors <- rbind(errors, data.frame(
+                row = check$repeated, column = "census",
+                issue = sprintf(
+                  i18n()$t("Census %s is given twice for this plot."),
+                  data$census[check$repeated]),
+                stringsAsFactors = FALSE
+              ))
+            }
+            if (length(check$no_year) > 0) {
+              warnings <- rbind(warnings, data.frame(
+                row = check$no_year, column = "year",
+                warning = i18n()$t("This census has no year."),
+                stringsAsFactors = FALSE
+              ))
+            }
+          }, error = function(e) {
+            errors <<- rbind(errors, data.frame(
+              row = 0, column = "census",
+              issue = sprintf(i18n()$t("Could not check existing censuses: %s"),
+                              conditionMessage(e)),
+              stringsAsFactors = FALSE
+            ))
+          })
         }
 
         # 3. Date validation
