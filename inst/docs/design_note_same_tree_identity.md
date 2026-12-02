@@ -1,7 +1,8 @@
 # Design note — one tree recorded in several inventories (PROPOSED)
 
-**Status:** PROPOSED, design decisions of 2026-12-02 recorded (§5, §8); no code
-written, no migration.
+**Status:** PROPOSED, design decisions of 2026-12-02 recorded (§5, §8). Schema
+in place: `inst/migrations/id_n_reference.R`, applied 2026-12-02. Nothing in
+`R/` reads the column yet; no link recorded.
 **Discussion held:** 2026-12-02, while re-importing the Loundoungou phenological
 observatory.
 **Trigger to start:** the full inventory of the Loundoungou DynAfFor plots
