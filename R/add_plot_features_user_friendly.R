@@ -667,6 +667,19 @@ add_plot_features <- function(data,
       NULL
     })
 
+    # query_plots() returns a data frame when it has one component, a list
+    # when it has several (e.g. `plot_sources` for a plot with a citation),
+    # and NA when nothing matches: keep the plot table in every case.
+    if (!is.data.frame(existing_plots)) {
+      existing_plots <- if (is.list(existing_plots)) {
+        Filter(is.data.frame,
+               existing_plots[intersect(c("extract", "metadata", "meta_data"),
+                                        names(existing_plots))])[1][[1]]
+      } else {
+        NULL
+      }
+    }
+
     if (is.null(existing_plots) || nrow(existing_plots) == 0) {
       errors <- c(errors, sprintf("No plots found in database for provided plot_name values"))
     } else {

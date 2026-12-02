@@ -408,6 +408,8 @@
 
 ### Bug Fixes
 
+* **`add_plot_features()` no longer fails on plots that have a citation** (`R/add_plot_features_user_friendly.R`) - the validation step checks that the plots exist with `query_plots()` and called `nrow()` on the result. `query_plots()` returns a data frame only when it has a single component: for a plot with `id_citation` set it adds `plot_sources` and returns a list, and it returns `NA` when nothing matches. `nrow()` of either is `NULL`, so the check stopped with `missing value where TRUE/FALSE needed` before anything was written. The plot table is now taken from the list (`extract`, `metadata` or `meta_data`) when there is one, and a result with none counts as "no plots found"
+
 * **Importing plots no longer records their census twice** (`R/plot_census_records.R`, `R/import_with_transactions.R`, `R/mod_census_information.R`, `R/mod_feat_step5_validation.R`, `R/functions_manip_db.R`) - a `census` column in the plot metadata stored an undated census, and the census step that follows added a second one
   - The census takes the date of its own plot; the census step gave the date of one plot to all of them
   - The census step completes an existing census, adds all the people of each role (it kept the first only), and writes everything or nothing
