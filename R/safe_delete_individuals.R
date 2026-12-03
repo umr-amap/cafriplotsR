@@ -22,14 +22,18 @@
 #' \code{data_individuals.stem_grouping} holds the \code{id_n} of the main stem,
 #' which may be in another plot: a small tree can be a secondary stem of a tree
 #' of the 1 ha plot its own plot is nested in. \code{id_n_previous}, where the
-#' column exists, holds the \code{id_n} the same stem had before. Deleting the
-#' stem they name would leave them pointing at nothing, and
-#' \code{linked_individuals} decides what happens instead:
+#' column exists, holds the \code{id_n} the same stem had before.
+#' \code{id_n_reference}, where the column exists, holds the \code{id_n} of the
+#' row that stands for the same tree in another inventory (an observatory row
+#' naming its permanent-plot row). Deleting the individual they name would
+#' leave them pointing at nothing, and \code{linked_individuals} decides what
+#' happens instead:
 #' \describe{
 #'   \item{\code{"stop"}}{(default) Refuse while any individual outside the
 #'     deletion set points into it, and name them.}
 #'   \item{\code{"detach"}}{Keep them and clear the pointer. They are listed in
-#'     \code{summary$detached}.}
+#'     \code{summary$detached}. For a deleted reference, every row of its tree
+#'     is cut loose; none is promoted to reference.}
 #' }
 #' A dry run reports them either way. Only individuals this account can read
 #' are seen: run it with access to the nested plots too.
@@ -47,8 +51,9 @@
 #'   **USE WITH EXTREME CAUTION!**
 #' @param verbose Logical. Show detailed progress? Default TRUE.
 #' @param linked_individuals Character. What to do about individuals outside the
-#'   deletion set whose \code{stem_grouping} or \code{id_n_previous} names a
-#'   deleted one: \code{"stop"} (default) or \code{"detach"}.
+#'   deletion set whose \code{stem_grouping}, \code{id_n_previous} or
+#'   \code{id_n_reference} names a deleted one: \code{"stop"} (default) or
+#'   \code{"detach"}.
 #'
 #' @return List with deletion summary (invisible)
 #'
@@ -537,7 +542,7 @@ safe_delete_individuals <- function(plot_name = NULL,
 .individual_pointer_columns <- function(con) {
   fields <- tryCatch(DBI::dbListFields(con, "data_individuals"),
                      error = function(e) "stem_grouping")
-  intersect(c("stem_grouping", "id_n_previous"), fields)
+  intersect(c("stem_grouping", "id_n_previous", "id_n_reference"), fields)
 }
 
 

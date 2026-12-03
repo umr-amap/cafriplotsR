@@ -56,7 +56,9 @@
 #' A stem of a plot that is kept can name a deleted individual: a small tree can
 #' be a secondary stem (\code{stem_grouping}) of a tree of the 1 ha plot its own
 #' plot is nested in, or have been that tree before it was re-tagged
-#' (\code{id_n_previous}, where the column exists). \code{linked_individuals}
+#' (\code{id_n_previous}, where the column exists). An individual of an
+#' observatory can name the permanent-plot row of the same tree
+#' (\code{id_n_reference}, where the column exists). \code{linked_individuals}
 #' decides what happens, as in \code{\link{safe_delete_individuals}}. It is
 #' independent of \code{child_plots}, which only governs the link between the
 #' plots: detaching a child plot does not detach its stems.
@@ -84,8 +86,9 @@
 #'   each plot batch. Default 2000.
 #' @param verbose Logical. Show detailed progress? Default TRUE.
 #' @param linked_individuals Character. What to do about individuals of other
-#'   plots whose \code{stem_grouping} or \code{id_n_previous} names a deleted
-#'   one: \code{"stop"} (default, refuse; a dry run only reports them) or
+#'   plots whose \code{stem_grouping}, \code{id_n_previous} or
+#'   \code{id_n_reference} names a deleted one: \code{"stop"} (default,
+#'   refuse; a dry run only reports them) or
 #'   \code{"detach"} (keep them, clear the link). Ignored when
 #'   \code{delete_individuals = FALSE}.
 #'

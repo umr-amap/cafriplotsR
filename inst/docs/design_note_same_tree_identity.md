@@ -359,7 +359,11 @@ description should say so.
   `id_n_previous`, unless `linked_individuals = "detach"`. With `"detach"`,
   **every member is cut loose** (decided 2026-12-02): their `id_n_reference` is
   cleared and each becomes independent. No member is promoted to reference
-  behind the user's back; relinking is done explicitly.
+  behind the user's back; relinking is done explicitly. Implemented
+  2026-12-03 by adding `id_n_reference` to `.individual_pointer_columns()`,
+  which the find / refuse / detach steps of both functions already go through
+  for `stem_grouping` and `id_n_previous`. Deleting a row that points at a
+  reference is no obstacle.
 - Row-level security: a member may sit in a plot the user cannot see. The
   group is then resolved from what is visible, and the extraction should say
   that the group is incomplete rather than return a different identification
