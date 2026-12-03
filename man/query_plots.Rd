@@ -35,6 +35,7 @@ query_plots(
   exact_match = FALSE,
   census_strategy = c("last", "first", "mean"),
   individual_features_format = c("wide", "long", "census_pairs"),
+  include_same_tree = TRUE,
   output_style = "auto",
   backbone = "internal",
   con = NULL,
@@ -165,6 +166,18 @@ census pairs of its plot, receiving `NA` at any census where it has no measureme
 `date_census0`, `date_census1`, `time` (days between the two censuses).
 All available censuses are used regardless of `show_multiple_census`.
 Incompatible with `concatenate_stem = TRUE`.}
+
+\item{include_same_tree}{Logical. Give each individual the measurements
+recorded on the other rows of the same tree - an observatory row and its
+permanent-plot row, linked by `data_individuals.id_n_reference`. Default
+`TRUE`. In the wide format (the default) only measurements recorded
+without a census are shared (leaf traits, wood density...): a census of
+another plot never enters this plot's series. In the long format every
+measurement is shared, with its own plot, census and date, and the column
+`id_n_source` names the row it was recorded on (`NA` for the individual's
+own). The census pairs format shares nothing. Identification is resolved
+over the tree whatever this argument. See
+`inst/docs/design_note_same_tree_identity.md`.}
 
 \item{output_style}{Either a character scalar -- one of `"auto"`,
 `"minimal"`, `"standard"`, `"permanent_plot"`,

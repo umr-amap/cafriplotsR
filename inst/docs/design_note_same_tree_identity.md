@@ -3,8 +3,9 @@
 **Status:** PROPOSED, design decisions of 2026-12-02 recorded (§5, §8). Schema
 in place: `inst/migrations/id_n_reference.R`, applied 2026-12-02.
 `update_records()` writes the column. 151 links recorded on 2026-12-03 (§6).
-Nothing in `R/` reads the column yet: identification and features are not yet
-resolved over the group.
+Identification is resolved over the group (`merge_individuals_taxa()`,
+`.upd_identification()`), and features are shared (`include_same_tree` in
+`query_individual_features()` and `query_plots()`), both on 2026-12-03.
 **Discussion held:** 2026-12-02, while re-importing the Loundoungou phenological
 observatory.
 **Trigger to start:** the full inventory of the Loundoungou DynAfFor plots
@@ -181,22 +182,32 @@ Every feature is shared, census-level ones included (decided 2026-12-02): a
 diameter measured on the observatory row is a diameter of the tree, and a user
 of the permanent plot should see it.
 
-- `query_individual_features()` and `query_plots()` gain an option, say
-  `include_same_tree = TRUE`, that reads features from every member of the
-  group. Each value keeps the `id_n`, plot, census (`id_sub_plots`) and date it
-  was recorded with, so a shared measurement is always distinguishable from
-  one of the plot's own.
+- `query_individual_features()` and `query_plots()` take
+  `include_same_tree`, **`TRUE` by default** (decided 2026-12-03): a leaf trait
+  measured in the observatory appears on the plot row without being asked for;
+  `FALSE` gives the individual's own measurements only. A borrowed value is
+  attached to the requested individual and keeps the plot, census
+  (`id_sub_plots`) and date it was recorded with; in the long format the column
+  `id_n_source` names the row it comes from (`NA` for the individual's own).
 - **A shared census measurement is not one of the plot's censuses.** An
   observatory diameter has its own date and, if any, the observatory's census;
   it is never merged into `census_1`, `census_2`, ... of the permanent plot.
-  **Shared measurements appear in the long format only** (decided 2026-12-02):
-  the wide format of `show_multiple_census` stays the plot's own series, and
-  gains no extra column set.
+  **Shared census measurements appear in the long format only** (decided
+  2026-12-02, confirmed 2026-12-03): in the wide format - the default of
+  `query_plots()`, with or without `show_multiple_census` - only measurements
+  recorded without a census are shared, so a census of another plot never
+  enters this plot's series or its census selection. The census pairs format
+  shares nothing.
 - **Computations stay within their plot.** `compute_stem_vital_status()`,
   `compute_mortality()`, growth and `split_census_table()` keep reading the
   plot's own rows: a status or a diameter recorded by another inventory must
   not make a stem alive, dead or recruited in this one. Combining both series
-  for growth is an analysis choice made explicitly, not a default.
+  for growth is an analysis choice made explicitly, not a default. Every
+  internal caller of `query_individual_features()` that computes from a series
+  (stem status, observation standardisation, the height-diameter table, census
+  pairs) passes `include_same_tree = FALSE`; so does the removal of dead stems
+  in the long format of `query_plots()`, which reads the individual's own
+  `stem_status` only.
 - Conflicting values for the same feature and date across members are
   reported by the check function of §5, as identification conflicts are.
 

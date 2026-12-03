@@ -189,6 +189,7 @@ compute_stem_vital_status <- function(
   # ── 4. Fetch evidence traits (long format with census info) ────────────────
 
   data_long <- query_individual_features(
+    include_same_tree = FALSE,  # own series only (computation)
     individual_ids       = individual_ids,
     trait_ids            = evidence_trait_ids,
     include_multi_census = TRUE,
@@ -523,6 +524,7 @@ compute_stem_vital_status <- function(
 
   if (dry_run) {
     existing <- query_individual_features(
+      include_same_tree = FALSE,  # own series only (computation)
       individual_ids = individual_ids,
       trait_ids      = stem_status_trait_id,
       format         = "long",
@@ -557,6 +559,7 @@ compute_stem_vital_status <- function(
 
   # Fetch existing stem_status records for these individuals (id_trait = 107)
   existing <- query_individual_features(
+    include_same_tree = FALSE,  # own series only (computation)
     individual_ids = individual_ids,
     trait_ids      = stem_status_trait_id,
     format         = "long",

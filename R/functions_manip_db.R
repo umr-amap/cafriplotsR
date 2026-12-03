@@ -151,6 +151,17 @@ method_list <- function() {
 #'   `date_census0`, `date_census1`, `time` (days between the two censuses).
 #'   All available censuses are used regardless of `show_multiple_census`.
 #'   Incompatible with `concatenate_stem = TRUE`.
+#' @param include_same_tree Logical. Give each individual the measurements
+#'   recorded on the other rows of the same tree - an observatory row and its
+#'   permanent-plot row, linked by `data_individuals.id_n_reference`. Default
+#'   `TRUE`. In the wide format (the default) only measurements recorded
+#'   without a census are shared (leaf traits, wood density...): a census of
+#'   another plot never enters this plot's series. In the long format every
+#'   measurement is shared, with its own plot, census and date, and the column
+#'   `id_n_source` names the row it was recorded on (`NA` for the individual's
+#'   own). The census pairs format shares nothing. Identification is resolved
+#'   over the tree whatever this argument. See
+#'   `inst/docs/design_note_same_tree_identity.md`.
 #' @param output_style Either a character scalar -- one of `"auto"`,
 #'   `"minimal"`, `"standard"`, `"permanent_plot"`,
 #'   `"permanent_plot_multi_census"`, `"transect"`, `"full"`,
@@ -246,6 +257,7 @@ query_plots <- function(plot_name = NULL,
                         exact_match = FALSE,
                         census_strategy = c("last", "first", "mean"),
                         individual_features_format = c("wide", "long", "census_pairs"),
+                        include_same_tree = TRUE,
                         output_style = "auto",
                         backbone = "internal",
                         con = NULL,
@@ -286,6 +298,7 @@ query_plots <- function(plot_name = NULL,
     exact_match = exact_match,
     census_strategy = census_strategy,
     individual_features_format = individual_features_format,
+    include_same_tree = include_same_tree,
     output_style = output_style,
     backbone = backbone,
     con = con,
@@ -351,6 +364,7 @@ query_plots <- function(plot_name = NULL,
                         exact_match = FALSE,
                         census_strategy = c("last", "first", "mean"),
                         individual_features_format = c("wide", "long", "census_pairs"),
+                        include_same_tree = TRUE,
                         output_style = "auto",
                         backbone = "internal",
                         con = NULL,
@@ -783,7 +797,8 @@ query_plots <- function(plot_name = NULL,
                               issues = issues,
                               include_measurement_ids = include_measurement_ids,
                               census_strategy = census_strategy,
-                              individual_features_format = individual_features_format)
+                              individual_features_format = individual_features_format,
+                              include_same_tree = include_same_tree)
 
     # Ensure concatenate_stem is logical
     if (!is.logical(concatenate_stem)) {
@@ -802,6 +817,7 @@ query_plots <- function(plot_name = NULL,
       ]
       if (length(hd_trait_ids) > 0 && length(unique(res$id_n)) > 0) {
         hd_raw <- query_individual_features(
+          include_same_tree = FALSE,  # own series only (computation)
           individual_ids = unique(res$id_n),
           trait_ids      = hd_trait_ids,
           include_multi_census = TRUE,
@@ -1131,7 +1147,8 @@ enrich_with_traits <- function(individuals, con,
                                issues = c("remove", "include", "ignore"),
                                include_measurement_ids = FALSE,
                                census_strategy = c("last", "first", "mean"),
-                               individual_features_format = c("wide", "long", "census_pairs")) {
+                               individual_features_format = c("wide", "long", "census_pairs"),
+                               include_same_tree = TRUE) {
 
   census_strategy <- match.arg(census_strategy)
   individual_features_format <- match.arg(individual_features_format)
@@ -1149,7 +1166,8 @@ enrich_with_traits <- function(individuals, con,
       issues = issues,
       include_measurement_ids = include_measurement_ids,
       census_strategy = census_strategy,
-      individual_features_format = individual_features_format
+      individual_features_format = individual_features_format,
+      include_same_tree = include_same_tree
     )
   }
   
@@ -1172,7 +1190,8 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
                                      issues = c("remove", "include", "ignore"),
                                      include_measurement_ids = FALSE,
                                      census_strategy = c("last", "first", "mean"),
-                                     individual_features_format = c("wide", "long", "census_pairs")) {
+                                     individual_features_format = c("wide", "long", "census_pairs"),
+                                     include_same_tree = TRUE) {
 
   census_strategy <- match.arg(census_strategy)
   individual_features_format <- match.arg(individual_features_format)
@@ -1186,6 +1205,7 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
     # Census-pairs format: one row per consecutive census pair per individual.
     # Uses plot-level census timeline so recruited/dead individuals get NA at
     # the census where they have no measurement.
+    # Census pairs feed growth: an individual's own series only (design note §5)
     raw_traits <- query_individual_features(
       individual_ids = individuals$id_n,
       trait_ids = all_traits$id_trait,
@@ -1193,7 +1213,8 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
       format = "long",
       issues = issues,
       census_strategy = census_strategy,
-      con = con
+      con = con,
+      include_same_tree = FALSE
     )
 
     if (nrow(raw_traits) == 0) {
@@ -1350,7 +1371,8 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
       issues = issues,
       con = con,
       include_measurement_ids = include_measurement_ids,
-      census_strategy = census_strategy
+      census_strategy = census_strategy,
+      include_same_tree = include_same_tree
     )
 
     if (nrow(traits_aggregated) > 0 && ncol(traits_aggregated) > 1) {
@@ -1383,7 +1405,8 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
 
   } else {
 
-    # Long format: one row per individual x measurement
+    # Long format: one row per individual x measurement, including those of the
+    # other rows of the same tree (id_n_source names them)
     raw_traits <- query_individual_features(
       individual_ids = individuals$id_n,
       trait_ids = all_traits$id_trait,
@@ -1391,7 +1414,8 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
       format = "long",
       issues = issues,
       census_strategy = census_strategy,
-      con = con
+      con = con,
+      include_same_tree = include_same_tree
     )
 
     if (nrow(raw_traits) == 0) {
@@ -1441,8 +1465,13 @@ enrich_individual_traits <- function(individuals, con, show_multiple_census,
 
     # Remove dead/presumed_dead individuals when selecting a single census
     if (!show_multiple_census && census_strategy %in% c("first", "last")) {
+      # Only the individual's own status: a status recorded on another row of
+      # the same tree belongs to another plot's census
       stem_rows <- individuals %>%
         dplyr::filter(trait == "stem_status")
+      if ("id_n_source" %in% names(stem_rows)) {
+        stem_rows <- stem_rows %>% dplyr::filter(is.na(id_n_source))
+      }
       if (nrow(stem_rows) > 0) {
         dead_ids <- stem_rows %>%
           dplyr::filter(trimws(traitvalue_char) %in% .left_plot_status()) %>%

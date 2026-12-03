@@ -272,3 +272,86 @@ test_that("merge_individuals_taxa() is unchanged without id_n_reference", {
   expect_equal(res$idtax_individual_f, c(100L, 200L, 300L, 400L, 401L, 900L, 901L))
   expect_equal(res$id_n_group, res$id_n)
 })
+
+
+# ---- features shared over the tree ------------------------------------------
+#
+# 10 <- 20 again. The plot row (10) has a diameter at its census; the
+# observatory row (20) has a leaf area (no census) and a diameter at the
+# observatory's census.
+
+make_feature_db <- function(column = TRUE) {
+  con <- make_group_db(column = column)
+  DBI::dbWriteTable(con, "traitlist", data.frame(
+    id_trait = c(1L, 2L), trait = c("stem_diameter", "leaf_area"),
+    valuetype = "numeric", traitdescription = NA_character_,
+    expectedunit = c("cm", "cm2"), minallowedvalue = 0, maxallowedvalue = 1e4,
+    stringsAsFactors = FALSE))
+  DBI::dbWriteTable(con, "data_traits_measures", data.frame(
+    id_trait_measures = 1:3,
+    id_data_individuals = c(10L, 20L, 20L),
+    id_sub_plots = c(101L, NA, 202L),
+    traitvalue = c(55.2, 87.5, 54.0),
+    traitvalue_char = NA_character_,
+    issue = NA_character_,
+    traitid = c(1L, 2L, 1L),
+    id_table_liste_plots = c(1L, 2L, 2L),
+    year = 2024L, month = 3L, day = 1L,
+    stringsAsFactors = FALSE))
+  con
+}
+
+test_that(".share_same_tree_measurements() copies, and keeps census rows apart", {
+  raw <- data.frame(id_data_individuals = c(10L, 20L, 20L),
+                    id_sub_plots = c(101L, NA, 202L),
+                    trait = c("stem_diameter", "leaf_area", "stem_diameter"))
+  src <- data.frame(id_n = 10L, id_n_source = 20L)
+
+  wide <- .share_same_tree_measurements(raw, 10L, src, share_census = FALSE)
+  expect_equal(nrow(wide), 2L)
+  expect_true(all(wide$id_data_individuals == 10L))
+  expect_equal(wide$id_n_source[wide$trait == "leaf_area"], 20L)
+  expect_true(is.na(wide$id_n_source[wide$trait == "stem_diameter"]))
+
+  long <- .share_same_tree_measurements(raw, 10L, src, share_census = TRUE)
+  expect_equal(nrow(long), 3L)
+  expect_equal(sum(long$id_n_source %in% 20L), 2L)
+})
+
+test_that("query_individual_features() shares a tree's measurements", {
+  skip_if_not_installed("RSQLite")
+  con <- make_feature_db()
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  q <- function(...) suppressMessages(query_individual_features(
+    individual_ids = 10L, census_strategy = "mean", con = con, ...))
+
+  # long: everything, each borrowed row naming its source
+  long <- q(format = "long")
+  expect_setequal(long$id_trait_measures, 1:3)
+  expect_true(all(long$id_data_individuals == 10L))
+  expect_equal(sort(long$id_n_source[!is.na(long$id_n_source)]), c(20L, 20L))
+  # a borrowed measurement keeps its own plot and census
+  borrowed_dbh <- long[long$id_trait_measures == 3L, ]
+  expect_equal(borrowed_dbh$id_table_liste_plots, 2L)
+  expect_equal(borrowed_dbh$id_sub_plots, 202L)
+
+  # wide: the leaf area comes over, the observatory's diameter does not
+  wide <- q(format = "wide")
+  expect_equal(nrow(wide), 1L)
+  expect_equal(wide$leaf_area, 87.5)
+  expect_equal(wide$stem_diameter, 55.2)
+
+  # switched off: the individual's own only
+  own <- q(format = "long", include_same_tree = FALSE)
+  expect_equal(own$id_trait_measures, 1L)
+})
+
+test_that("query_individual_features() shares nothing without the column", {
+  skip_if_not_installed("RSQLite")
+  con <- make_feature_db(column = FALSE)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+
+  long <- suppressMessages(query_individual_features(
+    individual_ids = 10L, census_strategy = "mean", con = con, format = "long"))
+  expect_equal(long$id_trait_measures, 1L)
+})

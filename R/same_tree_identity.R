@@ -145,3 +145,73 @@
     dplyr::ungroup() %>%
     dplyr::select(id_n_group, id_specimen)
 }
+
+
+#' The other rows of the tree of each individual
+#'
+#' @param individual_ids Integer vector of requested individuals.
+#' @param con Connection to the main database.
+#' @return Tibble `id_n` (a requested individual) and `id_n_source` (another
+#'   row of its tree), one row per pair; empty when nothing is linked or the
+#'   column does not exist.
+#' @keywords internal
+.same_tree_sources <- function(individual_ids, con) {
+  empty <- dplyr::tibble(id_n = integer(0), id_n_source = integer(0))
+  if (length(individual_ids) == 0) return(empty)
+
+  groups <- .same_tree_groups(
+    dplyr::tibble(id_n = individual_ids, idtax_n = NA_integer_), con)
+
+  groups %>%
+    dplyr::filter(in_input) %>%
+    dplyr::select(id_n, id_n_group) %>%
+    dplyr::inner_join(groups %>% dplyr::select(id_n_source = id_n, id_n_group),
+                      by = "id_n_group", relationship = "many-to-many") %>%
+    dplyr::filter(id_n != id_n_source) %>%
+    dplyr::select(id_n, id_n_source)
+}
+
+
+#' Give each individual the measurements of the other rows of its tree
+#'
+#' A measurement borrowed from another row is copied onto the requested
+#' individual (`id_data_individuals`), and `id_n_source` says which row it was
+#' recorded on (`NA` for the individual's own). It keeps everything else it was
+#' recorded with - its plot (`id_table_liste_plots`), its census
+#' (`id_sub_plots`), its date - so a shared measurement is never mistaken for
+#' one of the plot's own.
+#'
+#' Census-linked measurements of another row are shared only when
+#' `share_census` is `TRUE`: a diameter measured in the observatory is not one
+#' of the permanent plot's censuses, and must not enter its census series, its
+#' census selection or its computations (decided 2026-12-03, design note §5).
+#'
+#' @param raw_data Measurements as read by [fetch_trait_measurements()], for
+#'   the requested individuals and the rows of `sources`.
+#' @param individual_ids Requested individuals.
+#' @param sources Output of [.same_tree_sources()].
+#' @param share_census Logical. Share census-linked measurements too.
+#' @return `raw_data` restricted to the requested individuals, with the
+#'   borrowed measurements added and the column `id_n_source`.
+#' @keywords internal
+.share_same_tree_measurements <- function(raw_data, individual_ids, sources,
+                                          share_census = FALSE) {
+  own <- raw_data %>%
+    dplyr::filter(id_data_individuals %in% individual_ids) %>%
+    dplyr::mutate(id_n_source = NA_integer_)
+
+  if (nrow(sources) == 0) return(own)
+
+  borrowed <- raw_data %>%
+    dplyr::inner_join(sources, by = c("id_data_individuals" = "id_n_source"),
+                      relationship = "many-to-many") %>%
+    dplyr::mutate(id_n_source = as.integer(id_data_individuals),
+                  id_data_individuals = id_n) %>%
+    dplyr::select(-id_n)
+
+  if (!share_census) {
+    borrowed <- borrowed %>% dplyr::filter(is.na(id_sub_plots))
+  }
+
+  dplyr::bind_rows(own, borrowed)
+}
