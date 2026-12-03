@@ -1,8 +1,10 @@
 # Design note — one tree recorded in several inventories (PROPOSED)
 
 **Status:** PROPOSED, design decisions of 2026-12-02 recorded (§5, §8). Schema
-in place: `inst/migrations/id_n_reference.R`, applied 2026-12-02. Nothing in
-`R/` reads the column yet; no link recorded.
+in place: `inst/migrations/id_n_reference.R`, applied 2026-12-02.
+`update_records()` writes the column. 151 links recorded on 2026-12-03 (§6).
+Nothing in `R/` reads the column yet: identification and features are not yet
+resolved over the group.
 **Discussion held:** 2026-12-02, while re-importing the Loundoungou phenological
 observatory.
 **Trigger to start:** the full inventory of the Loundoungou DynAfFor plots
@@ -307,6 +309,17 @@ crown drawn in two parts, the second taken for a new tree. That is a duplicate
 inside the observatory, to merge into one row before linking - not a group of
 two. Touching polygons with the same species and the same `tag_plot` are the
 signature to search for in every crown file.
+
+### Backfill of 2026-12-03
+
+The Mbalmayo duplicate was merged first (`merge_mbalmayo_duplicate_crown.R`,
+outside the package): id_n 343416 (observatory tag 1554) into 334972 (tag 1086),
+measurements and specimen links moved, crown polygons merged. Then
+`backfill_id_n_reference.R` (outside the package) wrote the reviewed links with
+`update_records()`, the old value archived in `followup_updates_individuals`:
+**151 links**, the 152 accepted at review less the merged row.
+`check_id_n_reference_migration()`: 151 rows linked to 151 references, no
+chain. The 10 cases marked `check` and the one `skip` are not linked.
 
 The trait stays as the historical record and is not written again; its
 description should say so.
