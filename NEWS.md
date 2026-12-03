@@ -80,6 +80,13 @@
 
 ### New Features
 
+* **The rows of one tree recorded in several inventories can be linked** (`R/same_tree_identity.R`, `R/updates_tables_functions.R`) - a phenological observatory records canopy trees that also stand in a permanent plot, each inventory in its own row of `data_individuals`, and nothing said they were the same tree: a trait or a specimen recorded on one row was invisible from the other, and their identifications drifted apart. Until now this was noted, for some trees only, in the trait `tag_permanent_plot`, a bare tag that did not say which plot
+  - `data_individuals.id_n_reference`, on the observatory row, names the permanent-plot row, which stands for the tree. Not unique: a tree in three inventories gives two rows pointing at the third. Migration `inst/migrations/id_n_reference.R`, `dry_run = TRUE` by default, **applied 2026-12-02**
+  - A trigger refuses chains in both directions (the row named must not point elsewhere; a row that others name cannot be given a reference), whatever writes the column. It runs as the table owner, so that row-level security cannot hide a row from it. `check_id_n_reference_migration()` reports the schema and any chain; `test_id_n_reference_trigger()` exercises the trigger in a transaction it rolls back
+  - `update_records(table_type = "individuals")` accepts `id_n_reference`, gated on `.has_id_n_reference()`; it is not offered to the import wizard
+  - 151 links recorded on 2026-12-03 for the Bouamir and Mbalmayo observatories, found by crown position rather than by tag and reviewed by hand
+  - Nothing reads the link yet: resolving identification and features over the group is the next step. Design: `inst/docs/design_note_same_tree_identity.md`
+
 * **A small tree recruited in the 1 ha plot keeps its history, and is no longer counted as dead** (`R/stem_graduation.R`, `R/census_import_transaction.R`, `R/stem_status_functions.R`, `R/growth_census_functions.R`, `R/census_split.R`, `R/functions_manip_db.R`) - a stem passing 10 cm gets a new tag and a new row in the 1 ha plot; nothing linked the two rows, and the small-tree row read as dead
   - `data_individuals.id_n_previous`, on the new row, names the old one. Migration `inst/migrations/id_n_previous.R`, `dry_run = TRUE` by default, **applied 2026-12-01**
   - New census import column `previous_smalltree_tag`, the tag the recruit had in the plot nested in this one. An unresolved, repeated or already used tag is an error; another quadrat, another taxon or a tree recorded as dead are warnings
