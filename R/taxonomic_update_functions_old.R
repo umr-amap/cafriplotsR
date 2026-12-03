@@ -62,10 +62,23 @@ merge_individuals_taxa <- function(id_individual = NULL,
 
   # Collect individuals
   res_individuals_full <- res_individuals_query %>% dplyr::collect()
-  individual_ids <- res_individuals_full$id_n
-  individual_taxa <- unique(res_individuals_full$idtax_n)
 
   cli::cli_alert_success("Fetched {nrow(res_individuals_full)} individual(s)")
+
+  # One tree recorded in several inventories (id_n_reference): identification
+  # is resolved over the group - the specimens of every member, else the most
+  # precise idtax_n among its rows (the reference's on a tie). Without the
+  # column, each individual is its own group.
+  # See inst/docs/design_note_same_tree_identity.md
+  groups <- .same_tree_groups(res_individuals_full, con, con_taxa)
+  individual_ids <- groups$id_n
+  individual_taxa <- unique(c(res_individuals_full$idtax_n, groups$idtax_group))
+  n_grouped <- sum(groups$in_input &
+                     groups$id_n_group %in% groups$id_n_group[duplicated(groups$id_n_group)])
+  if (n_grouped > 0) {
+    cli::cli_alert_info(
+      "{n_grouped} individual(s) resolved with the other rows of their tree (id_n_reference)")
+  }
 
   # ===== STEP 2: Get specimen links for these individuals only =====
   cli::cli_alert_info("Loading specimen links...")
@@ -113,13 +126,9 @@ merge_individuals_taxa <- function(id_individual = NULL,
       )
     )
 
-  # Sort by priority (desc), then determination date (desc), take first per individual
-  links_specimens <- links_with_dates %>%
-    dplyr::arrange(id_n, dplyr::desc(priority), dplyr::desc(det_date)) %>%
-    dplyr::group_by(id_n) %>%
-    dplyr::slice(1) %>%
-    dplyr::ungroup() %>%
-    dplyr::select(id_n, id_specimen)
+  # Sort by priority (desc), then determination date (desc), take first per
+  # group of the same tree (per individual when nothing is linked)
+  links_specimens <- .pick_specimen_per_group(links_with_dates, groups)
 
   # ===== STEP 3: Fetch only the specimens we need =====
   specimen_ids <- unique(links_specimens$id_specimen)
@@ -189,12 +198,21 @@ merge_individuals_taxa <- function(id_individual = NULL,
   cli::cli_alert_info("Assembling individual data...")
 
   res_individuals_full <- res_individuals_full %>%
-    dplyr::select(-any_of("id_specimen")) %>%
-    dplyr::left_join(links_specimens, by = c("id_n" = "id_n")) %>%
+    dplyr::select(-any_of(c("id_specimen", "id_n_group"))) %>%
+    dplyr::left_join(
+      groups %>%
+        dplyr::filter(in_input) %>%
+        dplyr::select(id_n, id_n_group, idtax_group),
+      by = "id_n"
+    ) %>%
+    dplyr::left_join(links_specimens, by = "id_n_group") %>%
+    # The group's identification without a specimen, through synonymy
+    dplyr::mutate(idtax_group = dplyr::coalesce(idtax_group, as.integer(idtax_n))) %>%
     dplyr::left_join(
       diconames_id %>% dplyr::select(idtax_n, idtax_f),
-      by = c("idtax_n" = "idtax_n")
+      by = c("idtax_group" = "idtax_n")
     ) %>%
+    dplyr::select(-idtax_group) %>%
     dplyr::left_join(
       specimens_linked %>% dplyr::select(id_specimen, idtax_specimen_f, colnam_specimen, colnbr, suffix),
       by = c("id_specimen" = "id_specimen")

@@ -828,14 +828,42 @@ mod_update_record_server <- function(id, entity = c("plot", "individual"),
 
         rows <- list(
           list(i18n()$t("Stored on the individual (idtax_n)"),
-               taxon_text(ident, ident$idtax_n)),
+               taxon_text(ident, ident$idtax_n))
+        )
+        # Same tree recorded in other inventories (id_n_reference)
+        others <- setdiff(ident$group_members, ident$id_n)
+        if (length(others) > 0) {
+          rows <- c(rows, list(
+            list(i18n()$t("Same tree, other rows (id_n_reference)"),
+                 paste(others, collapse = ", ")),
+            list(i18n()$t("Row that stands for the tree"),
+                 if (identical(ident$id_n_group, ident$id_n)) {
+                   i18n()$t("this individual")
+                 } else {
+                   as.character(ident$id_n_group)
+                 })
+          ))
+          if (!identical(ident$idtax_group_from, as.integer(ident$id_n))) {
+            rows <- c(rows, list(
+              list(sprintf(i18n()$t("Most precise identification of the tree, on individual %s (idtax_n)"),
+                           ident$idtax_group_from),
+                   taxon_text(ident, ident$idtax_group_n))
+            ))
+          }
+        }
+        rows <- c(rows, list(
           list(i18n()$t("After synonymy (idtax_f)"),
                taxon_text(ident, ident$idtax_f))
-        )
+        ))
         if (!is.null(ident$specimen)) {
+          spec_label <- .upd_fmt(.upd_specimen_label(ident$specimen))
+          spec_on <- suppressWarnings(as.integer(ident$specimen$id_n[1]))
+          if (!is.na(spec_on) && !identical(spec_on, as.integer(ident$id_n))) {
+            spec_label <- sprintf(i18n()$t("%s (linked to individual %s)"),
+                                  spec_label, spec_on)
+          }
           rows <- c(rows, list(
-            list(i18n()$t("Linked specimen"),
-                 .upd_fmt(.upd_specimen_label(ident$specimen))),
+            list(i18n()$t("Linked specimen"), spec_label),
             list(i18n()$t("Specimen identification, after synonymy (idtax_specimen_f)"),
                  taxon_text(ident, ident$idtax_specimen_f))
           ))
@@ -864,6 +892,16 @@ mod_update_record_server <- function(id, entity = c("plot", "individual"),
             shiny::tags$small(
               i18n()$t("The link is chosen by link type priority first, then by the most recent determination date.")
             )
+          )
+        } else if (identical(ident$governed_by, "group")) {
+          shiny::div(
+            class = "alert alert-warning", style = "margin-bottom: 0;",
+            shiny::icon("exclamation-triangle"), " ",
+            shiny::tags$b(sprintf(
+              i18n()$t("This individual records the same tree as other rows (id_n_reference): extractions use the most precise identification of the tree, stored on individual %s."),
+              ident$idtax_group_from)),
+            " ",
+            i18n()$t("Changing idtax_n below will be stored, but it will change what extractions show only if it becomes the most precise identification of the tree.")
           )
         } else if (isTRUE(ident$is_synonym)) {
           shiny::div(
@@ -1994,8 +2032,16 @@ mod_update_record_server <- function(id, entity = c("plot", "individual"),
         ident <- identification()
         writes_idtax <- any(changed$target == paste0(spec$table, ".idtax_n"))
         if (!writes_idtax || is.null(ident) ||
-            !identical(ident$governed_by, "specimen")) {
+            !ident$governed_by %in% c("specimen", "group")) {
           return(NULL)
+        }
+        if (identical(ident$governed_by, "group")) {
+          return(shiny::div(
+            class = "alert alert-warning",
+            shiny::icon("exclamation-triangle"), " ",
+            sprintf(i18n()$t("idtax_n will be written, but extractions use the most precise identification of the tree, stored on individual %s: they will change only if this one becomes more precise."),
+                    ident$idtax_group_from)
+          ))
         }
         shiny::div(
           class = "alert alert-warning",

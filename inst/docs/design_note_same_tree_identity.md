@@ -157,10 +157,15 @@ have no parent relation (an old inventory and a new one on overlapping ground).
    observatory row was collected from the same tree, so it is a
    `type_individual` of the reference too.
 2. **One identification for the group.** With a specimen, its identification
-   applies to every member, the reference included. Without one, the
-   reference's `idtax_n` applies to every member. The other members' `idtax_n`
-   stays stored and no longer counts, as already happens to an individual's
-   `idtax_n` while a specimen is linked.
+   applies to every member, the reference included. Without one, **the most
+   precise `idtax_n` among the members** applies to all of them, on the scale of
+   `.taxon_precision()` (family < genus < species, morphospecies as species);
+   on a tie, the reference's (decided 2026-12-03). The first rule, the
+   reference's `idtax_n` always, left a plot row unidentified when its
+   observatory row was identified to *Morinda* (id_n 354067). Precision is read
+   from the taxa database; without it, the reference's `idtax_n` applies. The
+   other members' `idtax_n` stays stored and counts only if it becomes the most
+   precise.
 3. **Revisions go to the reference.** `update_records()`, the census taxon
    revision step and `launch_data_update_app()` write `idtax_n` to the
    reference when given a member, and say so; the app already explains when a

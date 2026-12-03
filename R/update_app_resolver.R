@@ -1019,13 +1019,25 @@
 #' highest `linktypelist.priority` first, then the most recent determination
 #' date.
 #'
+#' An individual linked to the other rows of its tree through `id_n_reference`
+#' is resolved over that group, as `merge_individuals_taxa()` does: the specimen
+#' is picked among the links of every member, and without one the most precise
+#' `idtax_n` among the rows applies (the reference's on a tie). When that
+#' `idtax_n` is stored on another row, the individual is governed by `"group"`:
+#' correcting its own `idtax_n` changes nothing an extraction shows unless it
+#' becomes the most precise.
+#'
 #' @param id_ind Integer, `data_individuals.id_n`.
 #' @param con A DBI connection to the main database.
 #' @param con_taxa Optional connection or pool to the taxa database, used for
 #'   names only; ids are shown alone without it.
 #' @return A list with `idtax_n`, `original_tax_name`, `idtax_f`, `specimen`
 #'   (`NULL` or a one-row data frame), `idtax_specimen_f`,
-#'   `idtax_individual_f`, `governed_by` (`"specimen"` or `"individual"`),
+#'   `idtax_individual_f`, `governed_by` (`"specimen"`, `"group"` or
+#'   `"individual"`), `id_n_group` (the reference of its tree, its own id_n
+#'   when unlinked), `group_members` (id_n of every visible row of the tree),
+#'   `idtax_group_n` (the idtax_n that governs without a specimen) and
+#'   `idtax_group_from` (the row it is stored on),
 #'   `is_synonym`, and `names` (idtax as character -> taxon name).
 #'   `NULL` when there is no such individual.
 #' @keywords internal
@@ -1041,16 +1053,28 @@
   if (nrow(ind) == 0) return(NULL)
 
   idtax_n <- suppressWarnings(as.integer(ind$idtax_n[1]))
-  specimen <- .upd_specimen_link(id_ind, con)
+
+  # The tree's group (id_n_reference): its specimens, else its most precise
+  # identification
+  groups <- .same_tree_groups(ind, con, con_taxa)
+  id_n_group <- groups$id_n_group[groups$id_n == id_ind][1]
+  idtax_group_n <- groups$idtax_group[groups$id_n == id_ind][1]
+  idtax_group_from <- groups$idtax_group_from[groups$id_n == id_ind][1]
+  if (is.na(idtax_group_n)) {
+    idtax_group_n <- idtax_n
+    idtax_group_from <- id_ind
+  }
+
+  specimen <- .upd_specimen_link(groups$id_n, con)
   idtax_spec_n <- if (is.null(specimen)) {
     NA_integer_
   } else {
     suppressWarnings(as.integer(specimen$idtax_specimen_n[1]))
   }
 
-  accepted <- .upd_accepted_idtax(c(idtax_n, idtax_spec_n), con)
-  idtax_f <- unname(accepted[as.character(idtax_n)])
-  if (length(idtax_f) == 0 || is.na(idtax_f)) idtax_f <- idtax_n
+  accepted <- .upd_accepted_idtax(c(idtax_n, idtax_group_n, idtax_spec_n), con)
+  idtax_f <- unname(accepted[as.character(idtax_group_n)])
+  if (length(idtax_f) == 0 || is.na(idtax_f)) idtax_f <- idtax_group_n
   idtax_specimen_f <- if (is.na(idtax_spec_n)) {
     NA_integer_
   } else {
@@ -1061,7 +1085,8 @@
   idtax_individual_f <- if (!is.na(idtax_specimen_f)) idtax_specimen_f else idtax_f
 
   names_tbl <- .fetch_taxon_names(
-    c(idtax_n, idtax_f, idtax_spec_n, idtax_specimen_f, idtax_individual_f),
+    c(idtax_n, idtax_group_n, idtax_f, idtax_spec_n, idtax_specimen_f,
+      idtax_individual_f),
     con_taxa
   )
   taxon_names <- stats::setNames(
@@ -1073,12 +1098,23 @@
     idtax_n            = idtax_n,
     original_tax_name  = ind$original_tax_name[1],
     idtax_f            = idtax_f,
-    is_synonym         = !is.na(idtax_f) && !is.na(idtax_n) && idtax_f != idtax_n,
+    is_synonym         = !is.na(idtax_f) && !is.na(idtax_group_n) &&
+                           idtax_f != idtax_group_n,
     specimen           = specimen,
     idtax_specimen_n   = idtax_spec_n,
     idtax_specimen_f   = idtax_specimen_f,
     idtax_individual_f = idtax_individual_f,
-    governed_by        = if (!is.na(idtax_specimen_f)) "specimen" else "individual",
+    governed_by        = if (!is.na(idtax_specimen_f)) {
+                           "specimen"
+                         } else if (!identical(as.integer(idtax_group_from), id_ind)) {
+                           "group"
+                         } else {
+                           "individual"
+                         },
+    id_n_group         = id_n_group,
+    group_members      = groups$id_n,
+    idtax_group_n      = idtax_group_n,
+    idtax_group_from   = as.integer(idtax_group_from),
     names              = taxon_names
   )
 }
@@ -1087,13 +1123,16 @@
 #'
 #' Highest link priority first, then the most recent determination date - the
 #' order `merge_individuals_taxa()` sorts by before taking one link per
-#' individual.
+#' individual, or per group of the same tree when `id_ind` holds its members.
 #'
-#' @return A one-row data frame, or `NULL` when nothing is linked.
+#' @param id_ind Integer vector: an individual, or every member of its group.
+#' @return A one-row data frame (with the `id_n` the link is on), or `NULL`
+#'   when nothing is linked.
 #' @keywords internal
 .upd_specimen_link <- function(id_ind, con) {
+  id_ind <- unique(as.integer(id_ind))
   base_select <-
-    "SELECT ls.id_specimen,
+    "SELECT ls.id_specimen, ls.id_n,
             s.idtax_n AS idtax_specimen_n,
             s.colnbr, s.suffix, s.dety, s.detm, s.detd,
             cn.colnam"
@@ -1111,7 +1150,7 @@
       paste(base_select, ", COALESCE(lt.priority, 0) AS priority",
             base_from,
             "LEFT JOIN linktypelist lt ON ls.id_linktype = lt.id_linktype",
-            "WHERE ls.id_n = {id_ind}",
+            "WHERE ls.id_n IN ({id_ind*})",
             "ORDER BY COALESCE(lt.priority, 0) DESC,", det_order,
             "LIMIT 1"),
       .con = con
@@ -1120,7 +1159,7 @@
       tryCatch(
         DBI::dbGetQuery(con, glue::glue_sql(
           paste(base_select, ", 0 AS priority", base_from,
-                "WHERE ls.id_n = {id_ind}", "ORDER BY", det_order, "LIMIT 1"),
+                "WHERE ls.id_n IN ({id_ind*})", "ORDER BY", det_order, "LIMIT 1"),
           .con = con
         )),
         error = function(e2) {
