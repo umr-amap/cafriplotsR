@@ -421,6 +421,7 @@
 
 ### Bug Fixes
 
+* **`update_records()` writes all the changed columns of a record in a single UPDATE** (`R/updates_tables_functions.R`), with both the `single` and `batch` methods. Columns that must move together, such as `id_parent_plot` and `parent_relation` (`chk_plot_parent_relation_paired`), were refused when written one statement per column: attaching plots to a parent stopped at the first column. The batch path carries, for each column, a flag saying the record has a new value for it, so a record changing one column keeps its other values
 * **`add_plot_features()` no longer fails on plots that have a citation** (`R/add_plot_features_user_friendly.R`) - the validation step checks that the plots exist with `query_plots()` and called `nrow()` on the result. `query_plots()` returns a data frame only when it has a single component: for a plot with `id_citation` set it adds `plot_sources` and returns a list, and it returns `NA` when nothing matches. `nrow()` of either is `NULL`, so the check stopped with `missing value where TRUE/FALSE needed` before anything was written. The plot table is now taken from the list (`extract`, `metadata` or `meta_data`) when there is one, and a result with none counts as "no plots found"
 
 * **Importing plots no longer records their census twice** (`R/plot_census_records.R`, `R/import_with_transactions.R`, `R/mod_census_information.R`, `R/mod_feat_step5_validation.R`, `R/functions_manip_db.R`) - a `census` column in the plot metadata stored an undated census, and the census step that follows added a second one

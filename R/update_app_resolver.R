@@ -220,11 +220,10 @@
       # `plot_name` identifies the plot everywhere else in the schema; renaming
       # it from here would silently orphan file-based references.
       #
-      # The parent link is excluded because the generic form cannot write it.
-      # `chk_plot_parent_relation_paired` refuses a row holding a parent without
-      # a relation or the other way round, and `execute_direct_updates_single()`
-      # writes one column per statement - so the row between the two statements
-      # is the one the constraint rejects. It gets its own section, backed by
+      # The parent link is excluded from the generic form: the pair is
+      # all-or-nothing (`chk_plot_parent_relation_paired`) and neither value is
+      # one a user can type - the parent is a plot picked by name, the relation
+      # a closed vocabulary. It gets its own section, backed by
       # `.upd_apply_plot_link()`, which moves both columns at once.
       exclude     = c("id_parent_plot", "parent_relation"),
       feature_table   = "data_liste_sub_plots",
