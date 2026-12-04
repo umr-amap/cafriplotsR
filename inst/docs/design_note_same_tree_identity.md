@@ -171,9 +171,12 @@ have no parent relation (an old inventory and a new one on overlapping ground).
    revision step and `launch_data_update_app()` write `idtax_n` to the
    reference when given a member, and say so; the app already explains when a
    specimen governs the name, and would show the group the same way.
-4. **Conflicts are reported, not resolved.** A check function lists groups
-   where two `type_individual` specimens disagree, and groups whose members'
-   `idtax_n` diverged before the link was set. Taxonomy never blocks a link,
+4. **Conflicts are reported, not resolved.** `check_same_tree_links()`
+   (2026-12-03) lists the trees where specimens at the highest link priority
+   disagree, whose rows carry different accepted identifications (with the one
+   that governs), whose rows measured the same feature on the same date with
+   different values, and the structural cases: chains, references the account
+   cannot see, two rows of a tree in one plot. Taxonomy never blocks a link,
    as in the nested-stem validation.
 
 ### Features, resolved over the group
@@ -212,8 +215,10 @@ of the permanent plot should see it.
   reported by the check function of §5, as identification conflicts are.
 
 Plots linked this way are never summed: the existing warning of `query_plots()`
-for plots linked by the hierarchy covers the nested case; a group spanning
-unrelated plots needs the same warning.
+for plots linked by the hierarchy covers the nested case, and
+`.warn_same_tree_in_extraction()` (2026-12-03) warns when an extraction returns
+several rows of one tree from plots the hierarchy does not link; the column
+`id_n_group` lets the user keep one row per tree.
 
 ## 6. Backfill from `tag_permanent_plot`
 
@@ -341,6 +346,14 @@ The trait stays as the historical record and is not written again; its
 description should say so.
 
 ## 7. Setting links on new imports
+
+**Done for both orders by `link_same_tree(from_plot, to_plot)`** (2026-12-03),
+run after the second import: it matches the rows of the two plots on
+`tag_label` (or on explicit `pairs` when the inventories number the trees
+differently), writes the one-to-one matches through `update_records()`, and
+returns the unmatched, ambiguous and conflicting rows and the links between
+rows identified differently. The staging columns below, which would set the
+link during the import itself, are not built.
 
 - **Permanent plot after the observatory** (Loundoungou): at the import of the
   plot, match the new rows to the observatory by `tag_label` and set

@@ -807,6 +807,10 @@ query_plots <- function(plot_name = NULL,
 
     res <- process_stems(res, concatenate_stem)
 
+    # Rows of one tree from several inventories (id_n_reference), in plots the
+    # hierarchy does not link: say so before anyone sums them
+    .warn_same_tree_in_extraction(res, plot_links)
+
     # Fetch all-census height-diameter data for the H-D table.
     # This is done regardless of show_multiple_census so that heights measured
     # in non-selected censuses are always available for the height_diameter table.

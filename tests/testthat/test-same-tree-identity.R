@@ -355,3 +355,102 @@ test_that("query_individual_features() shares nothing without the column", {
     individual_ids = 10L, census_strategy = "mean", con = con, format = "long"))
   expect_equal(long$id_trait_measures, 1L)
 })
+
+
+# ---- checks, warnings and linking -------------------------------------------
+#
+# Plot 1 ("P", permanent) and plot 2 ("OBS", observatory).
+# 10 <- 20 : identified apart (100 / 200), and a diameter of the same date that
+#            disagrees
+# 40 <- 50 : two type_individual specimens that disagree (401 / 402)
+# 60 <- 61 : two rows of the tree in the same plot
+
+make_check_db <- function() {
+  con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  DBI::dbWriteTable(con, "data_liste_plots", data.frame(
+    id_liste_plots = 1:2, plot_name = c("P", "OBS"), stringsAsFactors = FALSE))
+  DBI::dbWriteTable(con, "data_individuals", data.frame(
+    id_n = c(10L, 20L, 40L, 50L, 60L, 61L, 70L),
+    id_table_liste_plots_n = c(1L, 2L, 1L, 2L, 1L, 1L, 2L),
+    tag = c(1, 1, 2, 2, 3, 4, 5),
+    idtax_n = c(100L, 200L, 400L, 400L, 600L, 600L, 700L),
+    id_n_reference = c(NA, 10L, NA, 40L, NA, 60L, NA)))
+  DBI::dbWriteTable(con, "table_idtax", data.frame(
+    idtax_n = c(100L, 200L, 400L, 600L, 700L), idtax_good_n = NA_integer_))
+  DBI::dbWriteTable(con, "data_link_specimens", data.frame(
+    id_n = c(40L, 50L), id_specimen = c(1L, 2L), id_linktype = 1L))
+  DBI::dbWriteTable(con, "specimens", data.frame(
+    id_specimen = 1:2, idtax_n = c(401L, 402L)))
+  DBI::dbWriteTable(con, "linktypelist", data.frame(id_linktype = 1L, priority = 100L))
+  DBI::dbWriteTable(con, "traitlist", data.frame(
+    id_trait = 1L, trait = "stem_diameter", stringsAsFactors = FALSE))
+  DBI::dbWriteTable(con, "data_traits_measures", data.frame(
+    id_trait_measures = 1:3, id_data_individuals = c(10L, 20L, 40L),
+    traitid = 1L, traitvalue = c(50, 52, 30), traitvalue_char = NA_character_,
+    year = 2024L, month = 3L, day = 1L))
+  con
+}
+
+test_that("check_same_tree_links() lists what to review", {
+  skip_if_not_installed("RSQLite")
+  con <- make_check_db()
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+
+  res <- suppressMessages(check_same_tree_links(con = con))
+  n <- stats::setNames(res$summary$n_trees, res$summary$check)
+  expect_equal(n[["chains"]], 0L)
+  expect_equal(n[["reference_not_visible"]], 0L)
+  expect_equal(n[["same_plot"]], 1L)          # 60 / 61
+  expect_equal(n[["identification"]], 1L)     # 10 / 20
+  expect_equal(n[["specimens"]], 1L)          # 40 / 50
+  expect_equal(n[["measurements"]], 1L)       # 10 / 20, 2024-03-01
+  expect_setequal(res$identification$id_n, c(10L, 20L))
+  # restricted to the trees with a row in a plot
+  only <- suppressMessages(check_same_tree_links(plot_name = "nowhere", con = con))
+  expect_equal(nrow(only$summary), 0L)
+})
+
+test_that(".warn_same_tree_in_extraction() reports trees returned twice", {
+  ext <- data.frame(id_n = c(10L, 20L, 30L), id_n_group = c(10L, 10L, 30L),
+                    id_table_liste_plots_n = c(1L, 2L, 1L))
+  res <- suppressMessages(.warn_same_tree_in_extraction(ext))
+  expect_equal(nrow(res), 1L)
+  expect_equal(res$id_n_group, 10L)
+
+  # plots already linked by the hierarchy: the plot warning covers them
+  edges <- data.frame(plot_id = 2L, linked_plot_id = 1L)
+  expect_null(suppressMessages(.warn_same_tree_in_extraction(ext, edges)))
+
+  # one row per tree: nothing to say
+  expect_null(.warn_same_tree_in_extraction(ext[c(1, 3), ]))
+})
+
+test_that("link_same_tree() links one-to-one matches and reports the rest", {
+  skip_if_not_installed("RSQLite")
+  con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  DBI::dbWriteTable(con, "data_liste_plots", data.frame(
+    id_liste_plots = 1:2, plot_name = c("OBS", "PLOT"), stringsAsFactors = FALSE))
+  DBI::dbWriteTable(con, "data_individuals", data.frame(
+    id_n = c(1L, 2L, 3L, 4L, 11L, 12L, 13L, 14L),
+    id_table_liste_plots_n = c(1L, 1L, 1L, 1L, 2L, 2L, 2L, 2L),
+    tag = c(113123, 113124, 113125, 113126, 113123, 113124, 113124, 113126),
+    tag_label = c("113_123", "113_124", "113_125", "113_126",
+                  "113_123", "113_124", "113_124", "113_126"),
+    idtax_n = c(5L, 5L, 5L, 5L, 5L, 5L, 5L, 9L),
+    id_n_reference = NA_integer_, stringsAsFactors = FALSE))
+
+  written <- NULL
+  local_mocked_bindings(update_records = function(data, ...) {
+    written <<- data
+    invisible(NULL)
+  })
+  res <- suppressMessages(link_same_tree("OBS", "PLOT", con = con))
+
+  expect_equal(res$linked$id_n, c(1L, 4L))
+  expect_equal(res$linked$id_n_reference, c(11L, 14L))
+  expect_equal(written$id_n, c(1L, 4L))
+  expect_equal(res$unmatched$id_n, 3L)                 # 113_125 absent from PLOT
+  expect_setequal(res$ambiguous$id_n_to, c(12L, 13L))  # 113_124 twice in PLOT
+  expect_equal(res$taxonomy$id_n, 4L)                  # linked, identified apart
+})
