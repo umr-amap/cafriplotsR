@@ -5382,57 +5382,93 @@ backup_direct_records <- function(changes, config, con) {
   invisible(backup_data)
 }
 
-execute_direct_updates_single <- function(changes, config, con) {
-  for (col in unique(changes$column)) {
-    col_changes <- changes %>% dplyr::filter(column == col)
-    cli::cli_alert_info("Updating {col}: {nrow(col_changes)} record(s)")
-    
-    for (i in seq_len(nrow(col_changes))) {
-      id_val <- col_changes[[config$id_column]][i]
-      new_val <- col_changes$new_value[i]
+# Cast appended to a value written into a column of `type`
+# (information_schema.columns.data_type); "" for text and unknown types
+.update_cast_type <- function(type) {
+  if (length(type) == 0 || is.na(type)) return("")
+  if (type %in% c("integer", "bigint", "smallint")) return("::integer")
+  if (type %in% c("numeric", "decimal", "real", "double precision")) return("::numeric")
+  if (type == "date") return("::date")
+  if (type %in% c("timestamp", "timestamp without time zone",
+                  "timestamp with time zone")) return("::timestamp")
+  if (type == "boolean") return("::boolean")
+  ""
+}
 
-      if (is.na(new_val)) {
-        sql <- glue::glue_sql("UPDATE {`config$table`} SET {`col`} = NULL WHERE {`config$id_column`} = {id_val}", .con = con)
-      } else {
-        sql <- glue::glue_sql("UPDATE {`config$table`} SET {`col`} = {new_val} WHERE {`config$id_column`} = {id_val}", .con = con)
-      }
-      DBI::dbExecute(con, sql)
-    }
-    
-    cli::cli_alert_success("{col}: {nrow(col_changes)} updated")
+# Report what was written, one line per column
+.report_direct_updates <- function(changes) {
+  for (col in unique(changes$column)) {
+    nv <- changes$new_value[changes$column == col]
+    n_null <- sum(vapply(nv, function(x) length(x) == 0 || all(is.na(x)), logical(1)))
+    cli::cli_alert_success("{col}: {length(nv)} updated ({n_null} set to NULL)")
   }
 }
 
+# One UPDATE per record, all of its changed columns at once. Columns that must
+# move together (id_parent_plot + parent_relation, held by
+# chk_plot_parent_relation_paired) are refused when written one statement at a
+# time: the row between the two statements breaks the constraint.
+execute_direct_updates_single <- function(changes, config, con) {
+  changes <- changes %>%
+    dplyr::distinct(!!sym(config$id_column), column, .keep_all = TRUE)
+  ids <- unique(changes[[config$id_column]])
+  cli::cli_alert_info("Updating {length(ids)} record(s), {length(unique(changes$column))} column(s)")
+
+  for (id_val in ids) {
+    row <- changes[changes[[config$id_column]] == id_val, ]
+    sets <- vapply(seq_len(nrow(row)), function(i) {
+      val <- row$new_value[[i]]
+      if (length(val) == 0 || all(is.na(val))) {
+        glue::glue_sql("{`row$column[i]`} = NULL", .con = con)
+      } else {
+        glue::glue_sql("{`row$column[i]`} = {val}", .con = con)
+      }
+    }, character(1))
+    sql <- glue::glue_sql(
+      "UPDATE {`config$table`} SET {DBI::SQL(paste(sets, collapse = ', '))}
+        WHERE {`config$id_column`} = {id_val}",
+      .con = con)
+    DBI::dbExecute(con, sql)
+  }
+
+  .report_direct_updates(changes)
+}
+
+# Same contract as the single path, through a temporary table: one UPDATE for
+# all records and all columns. Each changed column travels with a flag saying
+# the record has a new value for it, so a record changing `a` only keeps its
+# `b` (pivot_wider fills NA there, which must not read as "set to NULL").
 execute_direct_updates_batch <- function(changes, config, con) {
   # Deduplicate: if same id+column appears multiple times, keep first occurrence
   changes <- changes %>%
     dplyr::distinct(!!sym(config$id_column), column, .keep_all = TRUE)
 
+  cols_to_update <- unique(changes$column)
+  flag_name <- function(col) paste0("set__", col)
+
   update_data <- changes %>%
+    dplyr::mutate(
+      # Plain character (not list), so RPostgres sends NULL for NA rather
+      # than hex-encoded bytea
+      new_value = vapply(new_value, function(x) {
+        if (is.null(x) || length(x) == 0) NA_character_ else as.character(x[[1]])
+      }, character(1)),
+      flag = TRUE) %>%
     tidyr::pivot_wider(
       id_cols = !!sym(config$id_column),
       names_from = column,
-      values_from = new_value,
+      values_from = c(new_value, flag),
+      names_glue = "{ifelse(.value == 'flag', 'set__', '')}{column}",
       values_fn = dplyr::first  # guard against any remaining duplicates
     )
-
-  # Ensure all value columns are plain character (not list) so RPostgres
-  # sends NULL for NA rather than hex-encoded bytea
-  cols_to_update_pre <- setdiff(names(update_data), config$id_column)
-  for (col in cols_to_update_pre) {
-    if (is.list(update_data[[col]])) {
-      update_data[[col]] <- vapply(update_data[[col]], function(x) {
-        if (is.null(x) || length(x) == 0) NA_character_ else as.character(x[[1]])
-      }, character(1))
-    } else {
-      update_data[[col]] <- as.character(update_data[[col]])
-    }
+  for (col in cols_to_update) {
+    update_data[[col]] <- as.character(update_data[[col]])
+    update_data[[flag_name(col)]] <- dplyr::coalesce(update_data[[flag_name(col)]], FALSE)
   }
 
   temp_table <- paste0("temp_update_", format(Sys.time(), "%Y%m%d%H%M%S"))
   DBI::dbWriteTable(con, temp_table, update_data, temporary = TRUE)
-
-  cols_to_update <- setdiff(names(update_data), config$id_column)
+  on.exit(try(DBI::dbRemoveTable(con, temp_table), silent = TRUE), add = TRUE)
 
   # Get column types from the target table for proper casting
   col_types <- tryCatch({
@@ -5447,73 +5483,25 @@ execute_direct_updates_batch <- function(changes, config, con) {
     data.frame(column_name = character(), data_type = character())
   })
 
-  for (col in cols_to_update) {
-    # Get the data type for this column
+  sets <- vapply(cols_to_update, function(col) {
     col_type <- col_types$data_type[col_types$column_name == col]
-
-    # Determine the cast type for PostgreSQL
-    cast_type <- if (length(col_type) > 0) {
-      # Map PostgreSQL types to cast syntax
-      if (col_type %in% c("integer", "bigint", "smallint")) {
-        "::integer"
-      } else if (col_type %in% c("numeric", "decimal", "real", "double precision")) {
-        "::numeric"
-      } else if (col_type %in% c("date")) {
-        "::date"
-      } else if (col_type %in% c("timestamp", "timestamp without time zone", "timestamp with time zone")) {
-        "::timestamp"
-      } else if (col_type %in% c("boolean")) {
-        "::boolean"
-      } else {
-        # Text types don't need casting
-        ""
-      }
-    } else {
-      # If type not found, try without casting
+    if (length(col_type) == 0)
       cli::cli_alert_warning("Column type for '{col}' not found, updating without cast")
-      ""
-    }
+    glue::glue_sql(
+      "{`col`} = CASE WHEN tmp.{`flag_name(col)`} THEN tmp.{`col`}{DBI::SQL(.update_cast_type(col_type))} ELSE t.{`col`} END",
+      .con = con)
+  }, character(1))
 
-    # PostgreSQL syntax: UPDATE ... SET ... FROM ... WHERE
-    # 1) Update non-NULL values (with proper casting)
-    if (cast_type != "") {
-      value_expr <- glue::glue('tmp."{col}"{cast_type}')
-      sql_nonnull <- glue::glue_sql(
-        "UPDATE {`config$table`} t
-         SET {`col`} = {`value_expr`}
-         FROM {`temp_table`} tmp
-         WHERE t.{`config$id_column`} = tmp.{`config$id_column`}
-         AND tmp.{`col`} IS NOT NULL",
-        .con = con,
-        value_expr = DBI::SQL(value_expr)
-      )
-    } else {
-      sql_nonnull <- glue::glue_sql(
-        "UPDATE {`config$table`} t
-         SET {`col`} = tmp.{`col`}
-         FROM {`temp_table`} tmp
-         WHERE t.{`config$id_column`} = tmp.{`config$id_column`}
-         AND tmp.{`col`} IS NOT NULL",
-        .con = con
-      )
-    }
-    n_nonnull <- DBI::dbExecute(con, sql_nonnull)
-
-    # 2) Set to NULL where new value is NA
-    sql_null <- glue::glue_sql(
-      "UPDATE {`config$table`} t
-       SET {`col`} = NULL
+  sql <- glue::glue_sql(
+    "UPDATE {`config$table`} t
+        SET {DBI::SQL(paste(sets, collapse = ', '))}
        FROM {`temp_table`} tmp
-       WHERE t.{`config$id_column`} = tmp.{`config$id_column`}
-       AND tmp.{`col`} IS NULL",
-      .con = con
-    )
-    n_null <- DBI::dbExecute(con, sql_null)
+      WHERE t.{`config$id_column`} = tmp.{`config$id_column`}",
+    .con = con)
+  n <- DBI::dbExecute(con, sql)
+  cli::cli_alert_info("{n} record(s) updated in one statement")
 
-    cli::cli_alert_success("{col}: {n_nonnull + n_null} updated ({n_null} set to NULL)")
-  }
-
-  DBI::dbRemoveTable(con, temp_table)
+  .report_direct_updates(changes)
 }
 
 execute_direct_updates <- function(changes, config, method, con) {

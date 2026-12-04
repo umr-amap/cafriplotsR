@@ -6,10 +6,9 @@
 # the app's generic flat-column form, for two reasons:
 #
 #   1. The pair is all-or-nothing. `chk_plot_parent_relation_paired` refuses a
-#      row holding one without the other, and `execute_direct_updates_single()`
-#      writes one column per statement - so attaching a parent would fail on the
-#      first statement, before the relation it needs was written. Both columns
-#      have to move in a single UPDATE.
+#      row holding one without the other, so both columns have to move in a
+#      single UPDATE. (`update_records()` has done so since 2026-12-04; before,
+#      it wrote one column per statement and failed on the first.)
 #   2. Neither is a value a user can sensibly type. The parent is a plot, picked
 #      by name; the relation is a closed vocabulary whose two values invert the
 #      arithmetic of every aggregation over the pair.
