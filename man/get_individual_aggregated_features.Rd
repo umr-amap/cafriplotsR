@@ -13,7 +13,8 @@ get_individual_aggregated_features(
   aggregation_mode = c("auto", "mean", "last", "mode", "concat"),
   include_measurement_ids = FALSE,
   census_strategy = c("last", "first", "mean"),
-  con = NULL
+  con = NULL,
+  include_same_tree = TRUE
 )
 }
 \arguments{
@@ -40,6 +41,10 @@ across all traits, so a trait with no measurement at the selected census is
 dropped from the result and named in a warning.}
 
 \item{con}{Database connection}
+
+\item{include_same_tree}{Logical. Also aggregate the measurements of the other
+rows of the same tree (\code{id_n_reference}) recorded without a census.
+Default \code{TRUE}. See [query_individual_features()].}
 }
 \value{
 Tibble with one row per individual and aggregated feature values

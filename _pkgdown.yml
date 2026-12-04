@@ -219,6 +219,7 @@ reference:
     desc: "Update existing records and safely delete data with cascade handling"
     contents:
       - update_records
+      - link_same_tree
       - update_dico_name
       - update_dico_name_batch
       - update_ident_specimens
@@ -484,6 +485,7 @@ reference:
       - check_plot_hierarchy_consistency
       - check_nested_stem_links
       - check_table_idtax_staleness
+      - check_same_tree_links
       - get_table_idtax_metadata
       - print_user_access_summary
       - grant_delete_right

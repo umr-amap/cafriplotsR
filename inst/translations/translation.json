@@ -11616,6 +11616,38 @@
     {
       "en": "The specimens linked to the stems in the database could not be read, so identifications were compared without them: %s",
       "fr": "Les spécimens liés aux tiges de la base n'ont pas pu être lus ; les identifications ont été comparées sans eux : %s"
+    },
+    {
+      "en": "Same tree, other rows (id_n_reference)",
+      "fr": "Même arbre, autres lignes (id_n_reference)"
+    },
+    {
+      "en": "Row that stands for the tree",
+      "fr": "Ligne qui fait référence pour l'arbre"
+    },
+    {
+      "en": "this individual",
+      "fr": "cet individu"
+    },
+    {
+      "en": "Most precise identification of the tree, on individual %s (idtax_n)",
+      "fr": "Identification la plus précise de l'arbre, sur l'individu %s (idtax_n)"
+    },
+    {
+      "en": "%s (linked to individual %s)",
+      "fr": "%s (lié à l'individu %s)"
+    },
+    {
+      "en": "This individual records the same tree as other rows (id_n_reference): extractions use the most precise identification of the tree, stored on individual %s.",
+      "fr": "Cet individu enregistre le même arbre que d'autres lignes (id_n_reference) : les extractions utilisent l'identification la plus précise de l'arbre, enregistrée sur l'individu %s."
+    },
+    {
+      "en": "Changing idtax_n below will be stored, but it will change what extractions show only if it becomes the most precise identification of the tree.",
+      "fr": "La modification de idtax_n ci-dessous sera enregistrée, mais ne changera ce que montrent les extractions que si elle devient l'identification la plus précise de l'arbre."
+    },
+    {
+      "en": "idtax_n will be written, but extractions use the most precise identification of the tree, stored on individual %s: they will change only if this one becomes more precise.",
+      "fr": "idtax_n sera écrit, mais les extractions utilisent l'identification la plus précise de l'arbre, enregistrée sur l'individu %s : elles ne changeront que si celle-ci devient plus précise."
     }
   ]
 }

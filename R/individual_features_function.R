@@ -20,6 +20,9 @@
 #'   across all traits, so a trait with no measurement at the selected census is
 #'   dropped from the result and named in a warning.
 #' @param con Database connection
+#' @param include_same_tree Logical. Also aggregate the measurements of the other
+#'   rows of the same tree (\code{id_n_reference}) recorded without a census.
+#'   Default \code{TRUE}. See [query_individual_features()].
 #'
 #' @return Tibble with one row per individual and aggregated feature values
 #' @export
@@ -32,7 +35,8 @@ get_individual_aggregated_features <- function(
     aggregation_mode = c("auto", "mean", "last", "mode", "concat"),
     include_measurement_ids = FALSE,
     census_strategy = c("last", "first", "mean"),
-    con = NULL
+    con = NULL,
+    include_same_tree = TRUE
 ) {
 
   aggregation_mode <- match.arg(aggregation_mode)
@@ -83,7 +87,9 @@ get_individual_aggregated_features <- function(
   
   cli::cli_h2("Fetching individual features")
   
-  # 1. Get raw measurements in LONG format
+  # 1. Get raw measurements in LONG format. The result is aggregated wide, so
+  # only the measurements of other rows of the tree recorded without a census
+  # are shared (design note §5)
   raw_data <- query_individual_features(
     individual_ids = individual_ids,
     trait_ids = trait_ids,
@@ -91,8 +97,11 @@ get_individual_aggregated_features <- function(
     format = "long",
     issues = issues,
     census_strategy = census_strategy,
-    con = con
-  )
+    con = con,
+    include_same_tree = include_same_tree,
+    share_census_measurements = FALSE
+  ) %>%
+    dplyr::select(-dplyr::any_of("id_n_source"))
 
   if (nrow(raw_data) == 0) {
     cli::cli_alert_warning("No features found")
@@ -1174,6 +1183,20 @@ get_mode_dt <- function(x) {
 #'   linked individuals: \code{"internal"} (default) for \code{table_taxa}, or
 #'   the code of a backbone registered in the taxa database (see
 #'   \code{list_backbones()}), such as \code{"wcvp"}.
+#' @param include_same_tree Logical. Also return the measurements recorded on
+#'   the other rows of the same tree - an observatory row and its
+#'   permanent-plot row, linked by \code{data_individuals.id_n_reference}.
+#'   Default \code{TRUE}. A borrowed measurement is attached to the requested
+#'   individual and keeps its plot, census and date; the column
+#'   \code{id_n_source} gives the row it was recorded on (\code{NA} for the
+#'   individual's own). Ignored when \code{id_trait_measures} is given, and on
+#'   a database without the column. Functions that compute from an
+#'   individual's own series (stem status, growth) pass \code{FALSE}.
+#' @param share_census_measurements Logical. With \code{include_same_tree},
+#'   also share the measurements of another row that are linked to a census.
+#'   Default \code{NULL}: in long format only. In wide format a census of
+#'   another plot would mix with the individual's own series, so only
+#'   measurements recorded without a census are shared.
 #'
 #' @return Tibble with individual features in requested format
 #' @export
@@ -1188,7 +1211,9 @@ query_individual_features <- function(
     include_individuals = FALSE,
     census_strategy = c("last", "first", "mean"),
     con = NULL,
-    backbone = "internal"
+    backbone = "internal",
+    include_same_tree = TRUE,
+    share_census_measurements = NULL
 ) {
 
   format <- match.arg(format)
@@ -1225,14 +1250,41 @@ query_individual_features <- function(
     include_metadata <- FALSE
   }
   
+  # 0. Other rows of the same tree (id_n_reference), whose measurements are
+  # shared. See inst/docs/design_note_same_tree_identity.md
+  same_tree <- if (isTRUE(include_same_tree) && !is.null(individual_ids) &&
+                   is.null(id_trait_measures)) {
+    .same_tree_sources(individual_ids, con)
+  } else {
+    dplyr::tibble(id_n = integer(0), id_n_source = integer(0))
+  }
+  if (is.null(share_census_measurements)) {
+    share_census_measurements <- format == "long"
+  }
+
   # 1. Fetch raw trait measurements
   cli::cli_h2("Fetching trait measurements")
   raw_data <- fetch_trait_measurements(
-    individual_ids = individual_ids,
+    individual_ids = if (nrow(same_tree) > 0) {
+      unique(c(individual_ids, same_tree$id_n_source))
+    } else {
+      individual_ids
+    },
     trait_ids = trait_ids,
     id_trait_measures = id_trait_measures,
     con = con
   )
+
+  if (nrow(same_tree) > 0 && nrow(raw_data) > 0) {
+    raw_data <- .share_same_tree_measurements(
+      raw_data, individual_ids, same_tree,
+      share_census = isTRUE(share_census_measurements))
+    n_shared <- sum(!is.na(raw_data$id_n_source))
+    if (n_shared > 0) {
+      cli::cli_alert_info(
+        "{n_shared} measurement(s) shared from other rows of the same tree (id_n_reference)")
+    }
+  }
   
   if (nrow(raw_data) == 0) {
     cli::cli_alert_warning("No trait measurements found")
@@ -1281,7 +1333,7 @@ query_individual_features <- function(
   if (format == "wide") {
     cli::cli_h2("Pivoting to wide format")
     result <- pivot_traits_to_wide(
-      data = raw_data,
+      data = raw_data %>% dplyr::select(-dplyr::any_of("id_n_source")),
       include_census = include_multi_census
     )
   } else {

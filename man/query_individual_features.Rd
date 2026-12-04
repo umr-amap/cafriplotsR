@@ -15,7 +15,9 @@ query_individual_features(
   include_individuals = FALSE,
   census_strategy = c("last", "first", "mean"),
   con = NULL,
-  backbone = "internal"
+  backbone = "internal",
+  include_same_tree = TRUE,
+  share_census_measurements = NULL
 )
 }
 \arguments{
@@ -50,6 +52,22 @@ dropped from the result and named in a warning.}
 linked individuals: \code{"internal"} (default) for \code{table_taxa}, or
 the code of a backbone registered in the taxa database (see
 \code{list_backbones()}), such as \code{"wcvp"}.}
+
+\item{include_same_tree}{Logical. Also return the measurements recorded on
+the other rows of the same tree - an observatory row and its
+permanent-plot row, linked by \code{data_individuals.id_n_reference}.
+Default \code{TRUE}. A borrowed measurement is attached to the requested
+individual and keeps its plot, census and date; the column
+\code{id_n_source} gives the row it was recorded on (\code{NA} for the
+individual's own). Ignored when \code{id_trait_measures} is given, and on
+a database without the column. Functions that compute from an
+individual's own series (stem status, growth) pass \code{FALSE}.}
+
+\item{share_census_measurements}{Logical. With \code{include_same_tree},
+also share the measurements of another row that are linked to a census.
+Default \code{NULL}: in long format only. In wide format a census of
+another plot would mix with the individual's own series, so only
+measurements recorded without a census are shared.}
 }
 \value{
 Tibble with individual features in requested format

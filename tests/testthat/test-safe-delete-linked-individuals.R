@@ -1,7 +1,7 @@
 # safe_delete_individuals(): individuals outside the deletion set that point at
-# a deleted one through stem_grouping or id_n_previous
+# a deleted one through stem_grouping, id_n_previous or id_n_reference
 
-make_linked_db <- function(previous = FALSE) {
+make_linked_db <- function(previous = FALSE, reference = FALSE) {
   con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
   DBI::dbWriteTable(con, "data_liste_plots", data.frame(
     id_liste_plots = 1:2, plot_name = c("P", "P_small"),
@@ -11,6 +11,8 @@ make_linked_db <- function(previous = FALSE) {
     tag = c(45, 46, 1, 2), idtax_n = 1L, original_tax_name = "sp",
     stem_grouping = c(NA, 1L, 1L, NA), stringsAsFactors = FALSE)
   if (previous) ind$id_n_previous <- c(NA, 4L, NA, NA)
+  # id 3 (plot 2, the observatory) records the same tree as id 2 (plot 1)
+  if (reference) ind$id_n_reference <- c(NA, NA, 2L, NA)
   DBI::dbWriteTable(con, "data_individuals", ind)
   DBI::dbWriteTable(con, "data_traits_measures", data.frame(
     id_trait_measures = integer(0), id_data_individuals = integer(0)))
@@ -167,4 +169,44 @@ test_that("id_n_previous is followed for a whole plot", {
   on.exit(DBI::dbDisconnect(con), add = TRUE)
   # Plot 2 holds id 4, which id 2 of plot 1 used to be
   expect_error(delete_plot(con, plot_ids = 2L, dry_run = FALSE), "id_n: 2")
+})
+
+
+test_that("id_n_reference is followed: a tree's reference is not deleted by default", {
+  skip_if_not_installed("RSQLite")
+  con <- make_linked_db(reference = TRUE)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  expect_error(delete(con, individual_ids = 2L, dry_run = FALSE), "id_n: 3")
+  expect_equal(ids_left(con), 1:4)
+})
+
+test_that("detach cuts the rows of a deleted reference loose", {
+  skip_if_not_installed("RSQLite")
+  con <- make_linked_db(reference = TRUE)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  res <- delete(con, individual_ids = 2L, dry_run = FALSE,
+                linked_individuals = "detach")
+  expect_true(res$success)
+  expect_equal(ids_left(con), c(1L, 3L, 4L))
+  expect_true(is.na(DBI::dbGetQuery(
+    con, "SELECT id_n_reference FROM data_individuals WHERE id_n = 3")$id_n_reference))
+})
+
+test_that("deleting a row that points at a reference is no obstacle", {
+  skip_if_not_installed("RSQLite")
+  con <- make_linked_db(reference = TRUE)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  # id 4 points at nothing and nothing points at it; id 3 points at id 2
+  DBI::dbExecute(con, "UPDATE data_individuals SET stem_grouping = NULL WHERE id_n = 3")
+  expect_true(delete(con, individual_ids = 3L, dry_run = FALSE)$success)
+  expect_equal(ids_left(con), c(1L, 2L, 4L))
+})
+
+test_that("id_n_reference is followed for a whole plot", {
+  skip_if_not_installed("RSQLite")
+  con <- make_linked_db(reference = TRUE)
+  on.exit(DBI::dbDisconnect(con), add = TRUE)
+  DBI::dbExecute(con, "UPDATE data_individuals SET stem_grouping = NULL WHERE id_n = 3")
+  # Plot 1 holds id 2, the reference of id 3 in plot 2
+  expect_error(delete_plot(con, plot_ids = 1L, dry_run = FALSE), "id_n: 3")
 })

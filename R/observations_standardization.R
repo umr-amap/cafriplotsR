@@ -147,6 +147,7 @@ standardize_observations <- function(
   }
 
   obs_long <- query_individual_features(
+    include_same_tree = FALSE,  # own series only (computation)
     individual_ids       = individual_ids,
     trait_ids            = obs_trait_id,
     include_multi_census = TRUE,
@@ -284,6 +285,7 @@ standardize_observations <- function(
   # -- 7. Flag skip_existing for dawkins (never overwrite) -------------------
 
   existing_dawkins <- query_individual_features(
+    include_same_tree = FALSE,  # own series only (computation)
     individual_ids = individual_ids,
     trait_ids      = dawkins_trait_id,
     format         = "long",
@@ -573,6 +575,7 @@ standardize_observations <- function(
 
   flag_long <- tryCatch(
     query_individual_features(
+      include_same_tree = FALSE,  # own series only (computation)
       individual_ids       = individual_ids,
       trait_ids            = flag_trait_id,
       include_multi_census = TRUE,
@@ -681,6 +684,7 @@ standardize_observations <- function(
       mort <- mort[FALSE, ]
     } else {
       existing_mort <- query_individual_features(
+        include_same_tree = FALSE,  # own series only (computation)
         individual_ids       = unique(mort$id_n),
         trait_ids            = mortality_trait_id,
         format               = "long",
