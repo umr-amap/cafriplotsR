@@ -12052,6 +12052,50 @@
     {
       "en": "Start over",
       "fr": "Recommencer"
+    },
+    {
+      "en": "Match extracted collector names to entries in the database.",
+      "fr": "Associer les noms de collecteurs extraits aux entrées de la base de données."
+    },
+    {
+      "en": "No individuals found with herbarium information matching your filters.",
+      "fr": "Aucun individu avec des informations d'herbier ne correspond à vos filtres."
+    },
+    {
+      "en": "Found %d individuals with herbarium information.",
+      "fr": "%d individus avec des informations d'herbier trouvés."
+    },
+    {
+      "en": "individuals found with herbarium information",
+      "fr": "individus trouvés avec des informations d'herbier"
+    },
+    {
+      "en": "Individual",
+      "fr": "Individu"
+    },
+    {
+      "en": "Already linked",
+      "fr": "Déjà lié"
+    },
+    {
+      "en": "Please select individuals first by applying filters.",
+      "fr": "Veuillez d'abord sélectionner des individus en appliquant des filtres."
+    },
+    {
+      "en": "Please parse herbarium information first.",
+      "fr": "Veuillez d'abord analyser les informations d'herbier."
+    },
+    {
+      "en": "Please match all collectors before proceeding.",
+      "fr": "Veuillez associer tous les collecteurs avant de continuer."
+    },
+    {
+      "en": "Please retrieve specimens first.",
+      "fr": "Veuillez d'abord récupérer les spécimens."
+    },
+    {
+      "en": "Please validate taxonomic matches first.",
+      "fr": "Veuillez d'abord valider les liens."
     }
   ]
 }
