@@ -1,7 +1,8 @@
-# Link Executor Module
+# Link Executor Module (Step 6: apply the confirmed changes)
 #
-# Module for executing the creation of specimen-individual links
-# in the database
+# Applies the plan confirmed in Step 5: removes the stored links the user
+# unticked and creates the new links kept, in one transaction. A dry run
+# reports what would change without writing.
 
 #' Link Executor Module - UI
 #'
@@ -18,19 +19,17 @@ mod_link_executor_ui <- function(id, i18n) {
       shiny::h3(
         shiny::icon("link"),
         " ",
-        i18n$t("Step 6: Create Links"),
+        i18n$t("Step 6: Apply Changes"),
         style = "color: #495057; margin-bottom: 20px;"
       ),
 
       shiny::p(
-        i18n$t("Review and create the validated links between individuals and specimens in the database."),
+        i18n$t("Create and remove the links confirmed in the review. All changes are made together, or none if one fails."),
         style = "color: #6c757d; font-size: 16px; margin-bottom: 30px;"
       ),
 
-      # Summary of links to create
       shiny::uiOutput(ns("links_summary")),
 
-      # Dry run option
       shiny::div(
         style = "margin-top: 20px; margin-bottom: 20px;",
         shiny::checkboxInput(
@@ -44,15 +43,13 @@ mod_link_executor_ui <- function(id, i18n) {
         )
       ),
 
-      # Create links button
       shiny::actionButton(
         ns("create_links"),
-        shiny::tagList(shiny::icon("save"), paste0(" ", i18n$t("Create Links"))),
+        shiny::tagList(shiny::icon("save"), paste0(" ", i18n$t("Apply Changes"))),
         class = "btn-success btn-lg",
         style = "margin-bottom: 30px;"
       ),
 
-      # Execution results
       shiny::uiOutput(ns("execution_results"))
     )
   )
@@ -62,7 +59,8 @@ mod_link_executor_ui <- function(id, i18n) {
 #' Link Executor Module - Server
 #'
 #' @param id Module namespace ID
-#' @param validated_links Reactive containing validated links from Step 5
+#' @param validated_links Reactive containing the plan confirmed in Step 5
+#'   (see `.link_review_plan()`)
 #' @param con Reactive database connection pool
 #' @param i18n Reactive returning translator object
 #' @return Reactive list containing execution results
@@ -71,240 +69,173 @@ mod_link_executor_ui <- function(id, i18n) {
 mod_link_executor_server <- function(id, validated_links, con, i18n) {
   shiny::moduleServer(id, function(input, output, session) {
 
-    # Storage for execution results
     execution_results <- shiny::reactiveVal(NULL)
     execution_complete <- shiny::reactiveVal(FALSE)
 
-    # Render links summary
+    # A new plan invalidates the results of the previous one
+    shiny::observeEvent(validated_links(), {
+      execution_results(NULL)
+      execution_complete(FALSE)
+    }, ignoreNULL = FALSE)
+
     output$links_summary <- shiny::renderUI({
       shiny::req(validated_links())
+      plan <- validated_links()
+      tr <- i18n()
 
-      links <- validated_links()
-      n_total <- nrow(links)
-      n_type <- sum(links$link_type == "type_individual", na.rm = TRUE)
-      n_ref <- sum(links$link_type == "referenced_individual", na.rm = TRUE)
-      n_individuals <- length(unique(links$id_n))
-      n_specimens <- length(unique(links$id_specimen))
+      card <- function(value, label, colour) {
+        shiny::column(
+          3,
+          shiny::div(
+            class = "card",
+            style = sprintf(
+              "padding: 20px; background-color: #f8f9fa; border-left: 4px solid %s; text-align: center;",
+              colour
+            ),
+            shiny::h3(value, style = sprintf("margin: 0; color: %s;", colour)),
+            shiny::p(label, style = "margin: 5px 0 0 0; color: #6c757d;")
+          )
+        )
+      }
 
       shiny::tagList(
-        shiny::h4(i18n()$t("Links to Create"), style = "margin-bottom: 15px;"),
-
+        shiny::h4(tr$t("Changes to apply"), style = "margin-bottom: 15px;"),
         shiny::fluidRow(
-          shiny::column(
-            3,
-            shiny::div(
-              class = "card",
-              style = "padding: 20px; background-color: #f8f9fa; border-left: 4px solid #007bff; text-align: center;",
-              shiny::h3(n_total, style = "margin: 0; color: #007bff;"),
-              shiny::p(i18n()$t("Total Links"), style = "margin: 5px 0 0 0; color: #6c757d;")
-            )
-          ),
-          shiny::column(
-            3,
-            shiny::div(
-              class = "card",
-              style = "padding: 20px; background-color: #f8f9fa; border-left: 4px solid #28a745; text-align: center;",
-              shiny::h3(n_type, style = "margin: 0; color: #28a745;"),
-              shiny::p(i18n()$t("Type Individual"), style = "margin: 5px 0 0 0; color: #6c757d;")
-            )
-          ),
-          shiny::column(
-            3,
-            shiny::div(
-              class = "card",
-              style = "padding: 20px; background-color: #f8f9fa; border-left: 4px solid #ffc107; text-align: center;",
-              shiny::h3(n_ref, style = "margin: 0; color: #ffc107;"),
-              shiny::p(i18n()$t("Referenced Individual"), style = "margin: 5px 0 0 0; color: #6c757d;")
-            )
-          ),
-          shiny::column(
-            3,
-            shiny::div(
-              class = "card",
-              style = "padding: 20px; background-color: #f8f9fa; border-left: 4px solid #17a2b8; text-align: center;",
-              shiny::h3(sprintf("%d/%d", n_individuals, n_specimens), style = "margin: 0; color: #17a2b8; font-size: 1.5em;"),
-              shiny::p(i18n()$t("Individuals/Specimens"), style = "margin: 5px 0 0 0; color: #6c757d;")
-            )
-          )
+          card(sum(plan$create$link_type == "type_individual"),
+               tr$t("Type links to create"), "#28a745"),
+          card(sum(plan$create$link_type == "referenced_individual"),
+               tr$t("Referenced links to create"), "#ffc107"),
+          card(nrow(plan$remove), tr$t("Links to remove"), "#a71d2a"),
+          card(nrow(plan$id_changes), tr$t("Trees changing identification"), "#fd7e14")
         ),
-
+        if (nrow(plan$id_changes) > 0) {
+          shiny::tagList(
+            shiny::h5(tr$t("Identification changes"), style = "margin-top: 20px;"),
+            DT::dataTableOutput(session$ns("id_changes_table"))
+          )
+        },
+        if (nrow(plan$remove) > 0) {
+          shiny::tagList(
+            shiny::h5(tr$t("Links to remove"), style = "margin-top: 20px;"),
+            DT::dataTableOutput(session$ns("remove_table"))
+          )
+        },
         shiny::hr()
       )
     })
 
-    # Create links when button clicked
+    small_table <- function(data) {
+      DT::datatable(data, rownames = FALSE, selection = "none",
+                    options = list(pageLength = 10, scrollX = TRUE, dom = "tip"))
+    }
+
+    output$id_changes_table <- DT::renderDataTable({
+      shiny::req(validated_links())
+      small_table(validated_links()$id_changes)
+    })
+
+    output$remove_table <- DT::renderDataTable({
+      shiny::req(validated_links())
+      small_table(validated_links()$remove)
+    })
+
     shiny::observeEvent(input$create_links, {
       shiny::req(validated_links(), con())
 
-      links <- validated_links()
-      dry_run <- input$dry_run
+      plan <- validated_links()
+      dry_run <- isTRUE(input$dry_run)
 
-      shiny::withProgress(message = i18n()$t("Creating links..."), value = 0, {
+      shiny::withProgress(
+        message = if (dry_run) i18n()$t("Checking changes...") else i18n()$t("Applying changes..."),
+        value = 0.3, {
+          tryCatch({
+            result <- .apply_link_plan(con(), plan, dry_run = dry_run)
+            shiny::incProgress(0.7)
 
-        shiny::incProgress(0.2, detail = i18n()$t("Preparing data..."))
-
-        tryCatch({
-          # Map link_type to id_linktype
-          # Only individual-level types: this module pairs specimens with trees.
-          linktypes <- get_linktypes(con(), scope = "individual")
-
-          links_to_create <- links %>%
-            dplyr::left_join(
-              linktypes %>% dplyr::select(linktype, id_linktype),
-              by = c("link_type" = "linktype")
-            ) %>%
-            dplyr::select(id_specimen, id_n, id_linktype)
-
-          # Remove internal duplicates within this batch
-          n_before <- nrow(links_to_create)
-          links_to_create <- dplyr::distinct(links_to_create, id_specimen, id_n, id_linktype, .keep_all = TRUE)
-          n_removed <- n_before - nrow(links_to_create)
-          if (n_removed > 0) {
-            cli::cli_alert_warning("Removed {n_removed} duplicate link(s) from batch (same id_n + id_specimen + id_linktype)")
-          }
-
-          shiny::incProgress(0.4, detail = i18n()$t("Validating links..."))
-
-          if (dry_run) {
-            # Dry run - just show what would be created
-            shiny::incProgress(1, detail = i18n()$t("Dry run complete"))
-
-            execution_results(list(
-              success = TRUE,
-              dry_run = TRUE,
-              n_links = nrow(links_to_create),
-              preview = links_to_create
-            ))
+            execution_results(c(list(success = TRUE), result))
+            if (!dry_run) execution_complete(TRUE)
 
             shiny::showNotification(
-              sprintf(i18n()$t("Dry run: %d links would be created"), nrow(links_to_create)),
-              type = "message",
-              duration = 5
+              sprintf(
+                if (dry_run) {
+                  i18n()$t("Dry run: %d links would be created, %d removed.")
+                } else {
+                  i18n()$t("%d links created, %d removed.")
+                },
+                result$n_created, result$n_removed
+              ),
+              type = "message", duration = 6
             )
-
-          } else {
-            # Actual execution
-            shiny::incProgress(0.6, detail = i18n()$t("Creating links in database..."))
-
-            result <- .add_link_specimens(
-              new_data = links_to_create,
-              col_names_select = c("id_specimen", "id_n", "id_linktype"),
-              launch_adding_data = TRUE,
-              validate = TRUE,
-              con = con()
-            )
-
-            shiny::incProgress(1, detail = i18n()$t("Complete!"))
-
-            execution_results(list(
-              success = TRUE,
-              dry_run = FALSE,
-              n_links = nrow(links_to_create),
-              result = result
-            ))
-
-            execution_complete(TRUE)
-
+          }, error = function(e) {
+            execution_results(list(success = FALSE, dry_run = dry_run, error = e$message))
             shiny::showNotification(
-              sprintf(i18n()$t("Successfully created %d links!"), nrow(links_to_create)),
-              type = "message",
-              duration = 5
+              paste(i18n()$t("Error applying changes:"), e$message),
+              type = "error", duration = NULL
             )
-          }
-
-        }, error = function(e) {
-          shiny::showNotification(
-            paste(i18n()$t("Error creating links:"), e$message),
-            type = "error",
-            duration = NULL
-          )
-
-          execution_results(list(
-            success = FALSE,
-            dry_run = dry_run,
-            error = e$message
-          ))
-        })
-      })
+          })
+        }
+      )
     })
 
-    # Render execution results
     output$execution_results <- shiny::renderUI({
       shiny::req(execution_results())
-
       results <- execution_results()
+      tr <- i18n()
+
+      if (!isTRUE(results$success)) {
+        return(shiny::div(
+          class = "alert alert-danger",
+          style = "margin-top: 30px;",
+          shiny::h4(shiny::icon("times-circle"), " ", tr$t("Changes Not Applied")),
+          shiny::p(results$error),
+          shiny::p(tr$t("Nothing was written: the database is unchanged."))
+        ))
+      }
+
+      skipped <- if (isTRUE(results$n_existing > 0)) {
+        shiny::p(sprintf(tr$t("%d links were already in the database and are skipped."),
+                         results$n_existing))
+      }
 
       if (results$dry_run) {
         shiny::tagList(
-          shiny::h4(i18n()$t("Dry Run Results"), style = "margin-top: 30px; margin-bottom: 15px;"),
-
           shiny::div(
             class = "alert alert-info",
-            shiny::icon("flask"),
-            " ",
-            sprintf(i18n()$t("%d links would be created in the database."), results$n_links),
-            shiny::br(),
-            shiny::br(),
-            i18n()$t("Uncheck 'Dry run' and click 'Create Links' again to perform the actual operation.")
+            style = "margin-top: 30px;",
+            shiny::h4(shiny::icon("flask"), " ", tr$t("Dry Run Results")),
+            shiny::p(sprintf(tr$t("%d links would be created and %d removed."),
+                             results$n_created, results$n_removed)),
+            skipped,
+            shiny::p(tr$t("Uncheck 'Dry run' and click 'Apply Changes' again to perform the actual operation."))
           ),
-
-          shiny::h5(i18n()$t("Preview of links to create:")),
-          DT::dataTableOutput(session$ns("dry_run_preview"))
+          if (!is.null(results$preview) && nrow(results$preview) > 0) {
+            shiny::tagList(
+              shiny::h5(tr$t("Preview of links to create:")),
+              DT::dataTableOutput(session$ns("dry_run_preview"))
+            )
+          }
         )
-
-      } else if (results$success) {
+      } else {
         shiny::div(
           class = "alert alert-success",
           style = "margin-top: 30px;",
-          shiny::h4(
-            shiny::icon("check-circle"),
-            " ",
-            i18n()$t("Links Created Successfully!")
-          ),
-          shiny::p(
-            sprintf(
-              i18n()$t("%d links have been created between individuals and specimens."),
-              results$n_links
-            )
-          ),
-          shiny::p(
-            shiny::tags$strong(i18n()$t("What's next?")),
-            shiny::br(),
-            i18n()$t("The links are now stored in the data_link_specimens table and can be queried using query_all_specimen_links().")
-          )
-        )
-
-      } else {
-        shiny::div(
-          class = "alert alert-danger",
-          style = "margin-top: 30px;",
-          shiny::h4(
-            shiny::icon("times-circle"),
-            " ",
-            i18n()$t("Link Creation Failed")
-          ),
-          shiny::p(results$error)
+          shiny::h4(shiny::icon("check-circle"), " ", tr$t("Changes Applied")),
+          shiny::p(sprintf(tr$t("%d links created and %d removed."),
+                           results$n_created, results$n_removed)),
+          skipped,
+          shiny::p(tr$t("Build the review again in Step 5 to see the links as they now are."))
         )
       }
     })
 
-    # Dry run preview table
     output$dry_run_preview <- DT::renderDataTable({
       shiny::req(execution_results())
       results <- execution_results()
-      shiny::req(results$dry_run, !is.null(results$preview))
-
-      DT::datatable(
-        results$preview,
-        options = list(
-          pageLength = 10,
-          scrollX = TRUE
-        ),
-        rownames = FALSE
-      )
+      shiny::req(isTRUE(results$dry_run), !is.null(results$preview))
+      small_table(results$preview %>%
+                    dplyr::select(-dplyr::any_of(c("created_at", "created_by"))))
     })
 
-    # Return results
     return(list(
       results = execution_results,
       is_complete = execution_complete

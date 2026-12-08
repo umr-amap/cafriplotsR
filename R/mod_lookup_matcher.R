@@ -59,10 +59,13 @@ mod_lookup_matcher_ui <- function(id) {
 #' @param people_cols_override Optional character vector (or reactive returning one) of additional
 #'   column names that should be treated as people columns (allow_add_new = TRUE). Useful when the
 #'   caller already knows which columns are people columns and wants to bypass auto-detection.
+#' @param reset Optional reactive (e.g. a counter): each time it changes, the
+#'   applied matches are cleared, so the caller can start a new matching round.
 #' @return Reactive list of resolved matches
 #' @keywords internal
 mod_lookup_matcher_server <- function(id, invalid_values, con,
-                                      people_cols_override = NULL) {
+                                      people_cols_override = NULL,
+                                      reset = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
     # Storage for user selections
@@ -722,6 +725,14 @@ mod_lookup_matcher_server <- function(id, invalid_values, con,
         duration = 3
       )
     })
+
+    # Start a new matching round when the caller asks for it
+    if (!is.null(reset)) {
+      shiny::observeEvent(reset(), {
+        user_matches(list())
+        matches_applied(FALSE)
+      }, ignoreInit = TRUE)
+    }
 
     # Skip matching
     shiny::observeEvent(input$skip_matching, {

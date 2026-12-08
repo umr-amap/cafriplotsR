@@ -62,6 +62,12 @@ mod_specimen_retriever_server <- function(id, parsed_data, collector_matches, co
     retrieved_specimens <- shiny::reactiveVal(NULL)
     retrieval_complete <- shiny::reactiveVal(FALSE)
 
+    # New parsed references or collector matches make the retrieval stale
+    shiny::observeEvent(list(parsed_data(), collector_matches()), {
+      retrieved_specimens(NULL)
+      retrieval_complete(FALSE)
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+
     # Retrieve specimens when button clicked
     shiny::observeEvent(input$retrieve_specimens, {
       shiny::req(parsed_data(), collector_matches(), con())
@@ -192,32 +198,8 @@ mod_specimen_retriever_server <- function(id, parsed_data, collector_matches, co
 
           shiny::incProgress(0.6, detail = i18n()$t("Matching to individuals..."))
 
-          # Match specimens to parsed data
-          # Join on collector ID and specimen number
-          specimens_side <- all_specimens %>%
-            dplyr::select(
-              id_colnam,
-              colnbr,
-              id_specimen,
-              specimen_idtax_n = idtax_f,
-              collector_name = colnam
-            )
-
-          preliminary_links <- parsed_with_ids %>%
-            dplyr::left_join(
-              specimens_side,
-              by = c("id_colnam" = "id_colnam", "extracted_number" = "colnbr")
-            ) %>%
-            dplyr::mutate(
-              match_status = ifelse(!is.na(id_specimen), "found", "not_found")
-            ) %>%
-            dplyr::select(
-              id_n, tag, code_individu, plot_name,
-              extracted_collector, collector_name, extracted_number,
-              id_colnam, id_specimen,
-              link_type, source_column, original_value,
-              individual_idtax_n, specimen_idtax_n, match_status
-            )
+          # Match specimens to parsed data on collector, number and suffix
+          preliminary_links <- .match_parsed_to_specimens(parsed_with_ids, all_specimens)
 
           shiny::incProgress(0.8, detail = i18n()$t("Finalizing..."))
 
@@ -375,12 +357,11 @@ mod_specimen_retriever_server <- function(id, parsed_data, collector_matches, co
 
       # Select columns to display
       display_data <- retrieved %>%
-        dplyr::select(
-          id_n, tag, plot_name,
-          collector_name, extracted_number,
-          id_specimen, specimen_idtax_n,
-          link_type, match_status
-        )
+        dplyr::select(dplyr::any_of(c(
+          "id_n", "tag", "plot_name", "original_value",
+          "extracted_collector", "collector_name", "extracted_number", "extracted_suffix",
+          "id_specimen", "link_type", "match_status", "match_note"
+        )))
 
       DT::datatable(
         display_data,
@@ -395,8 +376,8 @@ mod_specimen_retriever_server <- function(id, parsed_data, collector_matches, co
         DT::formatStyle(
           "match_status",
           backgroundColor = DT::styleEqual(
-            c("found", "not_found"),
-            c("#d4edda", "#f8d7da")
+            c("found", "not_found", "suffix_differs"),
+            c("#d4edda", "#f8d7da", "#fff3cd")
           )
         )
     })
@@ -417,13 +398,14 @@ mod_specimen_retriever_server <- function(id, parsed_data, collector_matches, co
 #' This gives a zero-row table carrying the columns the retriever relies on.
 #'
 #' @return A zero-row tibble with columns `id_specimen`, `id_colnam`, `colnbr`,
-#'   `idtax_n`, `idtax_f` and `colnam`.
+#'   `suffix`, `idtax_n`, `idtax_f` and `colnam`.
 #' @keywords internal
 .empty_retrieved_specimens <- function() {
   dplyr::tibble(
     id_specimen = integer(0),
     id_colnam = integer(0),
     colnbr = numeric(0),
+    suffix = character(0),
     idtax_n = integer(0),
     idtax_f = integer(0),
     colnam = character(0)
@@ -458,4 +440,89 @@ mod_specimen_retriever_server <- function(id, parsed_data, collector_matches, co
   }
 
   dplyr::as_tibble(specimens)
+}
+
+
+#' Match Parsed Herbarium References to Specimens (Internal Helper)
+#'
+#' Joins the references read from the herbarium columns to the specimens of
+#' the database on collector, collection number and suffix. Suffixes are
+#' compared in lower case, a missing suffix matching only a missing (or empty)
+#' one, so "Dauby 1234" and "Dauby 1234a" are different specimens.
+#'
+#' A reference with no exact match but a specimen of the same collector and
+#' number under another suffix gets `match_status = "suffix_differs"` and the
+#' suffixes found in `match_note`, rather than a silent "not_found".
+#'
+#' @param parsed Parsed references with id_colnam, extracted_number,
+#'   extracted_suffix (optional) and the parser's other columns.
+#' @param specimens Specimens with id_specimen, id_colnam, colnbr, suffix,
+#'   idtax_f and colnam.
+#'
+#' @return One row per reference and matching specimen, with id_specimen,
+#'   collector_name, specimen_idtax_n, match_status and match_note
+#' @keywords internal
+.match_parsed_to_specimens <- function(parsed, specimens) {
+  suffix_key <- function(x) {
+    x <- tolower(trimws(as.character(x)))
+    x[is.na(x)] <- ""
+    x
+  }
+
+  if (!"extracted_suffix" %in% names(parsed)) parsed$extracted_suffix <- NA_character_
+  specimens <- .normalize_retrieved_specimens(specimens)
+
+  specimens_side <- specimens %>%
+    dplyr::transmute(
+      id_colnam = as.integer(.data$id_colnam),
+      colnbr = as.numeric(.data$colnbr),
+      suffix_key = suffix_key(.data$suffix),
+      id_specimen = as.integer(.data$id_specimen),
+      specimen_idtax_n = .data$idtax_f,
+      collector_name = .data$colnam
+    ) %>%
+    dplyr::distinct(.data$id_specimen, .keep_all = TRUE)
+
+  matched <- parsed %>%
+    dplyr::mutate(
+      id_colnam = as.integer(.data$id_colnam),
+      .number = as.numeric(.data$extracted_number),
+      suffix_key = suffix_key(.data$extracted_suffix)
+    ) %>%
+    dplyr::left_join(
+      specimens_side,
+      by = c("id_colnam" = "id_colnam", ".number" = "colnbr", "suffix_key" = "suffix_key"),
+      na_matches = "never"
+    )
+
+  # Same collector and number, other suffix
+  other_suffix <- specimens_side %>%
+    dplyr::mutate(label = dplyr::if_else(.data$suffix_key == "", "(none)", .data$suffix_key)) %>%
+    dplyr::group_by(.data$id_colnam, .data$colnbr) %>%
+    dplyr::summarise(suffixes = list(.data$label), .groups = "drop")
+
+  matched <- matched %>%
+    dplyr::left_join(other_suffix, by = c("id_colnam" = "id_colnam", ".number" = "colnbr"),
+                     na_matches = "never")
+
+  matched$match_status <- ifelse(
+    !is.na(matched$id_specimen), "found",
+    ifelse(lengths(matched$suffixes) > 0, "suffix_differs", "not_found")
+  )
+  matched$match_note <- ifelse(
+    matched$match_status == "suffix_differs",
+    paste0("Specimen exists with suffix: ",
+           vapply(matched$suffixes, function(s) paste(sort(unique(s)), collapse = ", "),
+                  character(1))),
+    NA_character_
+  )
+
+  matched %>%
+    dplyr::select(dplyr::any_of(c(
+      "id_n", "tag", "code_individu", "plot_name",
+      "extracted_collector", "collector_name", "extracted_number", "extracted_suffix",
+      "id_colnam", "id_specimen",
+      "link_type", "source_column", "original_value",
+      "individual_idtax_n", "specimen_idtax_n", "match_status", "match_note"
+    )))
 }

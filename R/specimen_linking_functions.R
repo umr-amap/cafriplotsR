@@ -279,7 +279,11 @@ get_linktypes <- function(con = NULL, scope = NULL) {
 #'   Default TRUE.
 #' @param con Database connection. If NULL, calls call.mydb()
 #'
-#' @return Invisibly returns the data that was (or would be) added
+#' @return Invisibly returns the data that was (or would be) added, with three
+#'   attributes describing the outcome: `n_existing` (links of the batch already
+#'   in the database, skipped), `n_added` (links actually written; 0 in a dry
+#'   run or when validation fails) and `validation_errors` (character vector,
+#'   empty when validation passed or was skipped).
 #'
 #' @details
 #' Link types, and the column each one fills:
@@ -406,10 +410,20 @@ get_linktypes <- function(con = NULL, scope = NULL) {
     dplyr::collect()
 
   check_dup <- new_data_renamed %>%
-    dplyr::inner_join(existing_links, by = dup_key)
+    dplyr::semi_join(existing_links, by = dup_key)
+  n_existing <- nrow(check_dup)
 
-  if (nrow(check_dup) > 0) {
-    cli::cli_alert_warning("{nrow(check_dup)} links already exist in database - excluding duplicates")
+  # Callers (the linking app) read these attributes to report what happened
+  # instead of the size of the batch they sent.
+  .with_outcome <- function(x, n_added, errors = character()) {
+    attr(x, "n_existing") <- n_existing
+    attr(x, "n_added") <- n_added
+    attr(x, "validation_errors") <- errors
+    x
+  }
+
+  if (n_existing > 0) {
+    cli::cli_alert_warning("{n_existing} links already exist in database - excluding duplicates")
     new_data_renamed <- new_data_renamed %>%
       dplyr::anti_join(existing_links, by = dup_key)
     cli::cli_alert_info("Links to add after excluding duplicates: {nrow(new_data_renamed)}")
@@ -417,8 +431,10 @@ get_linktypes <- function(con = NULL, scope = NULL) {
 
   if (nrow(new_data_renamed) == 0) {
     cli::cli_alert_warning("No new links to add - all already exist in database")
-    return(invisible(new_data_renamed))
+    return(invisible(.with_outcome(new_data_renamed, 0L)))
   }
+
+  validation_errors <- character()
 
   # Validate FK references - BATCH VALIDATION
   if (validate && nrow(new_data_renamed) > 0) {
@@ -485,8 +501,6 @@ get_linktypes <- function(con = NULL, scope = NULL) {
     missing_plots <- setdiff(all_plot_ids, existing_plots)
     missing_linktypes <- setdiff(all_linktype_ids, existing_linktypes)
 
-    validation_errors <- character()
-
     if (length(missing_specimens) > 0) {
       validation_errors <- c(validation_errors,
         paste0("Missing specimen IDs: ", paste(missing_specimens, collapse = ", ")))
@@ -529,7 +543,7 @@ get_linktypes <- function(con = NULL, scope = NULL) {
 
       if (launch_adding_data) {
         cli::cli_alert_danger("Aborting due to validation errors. Fix errors and retry.")
-        return(invisible(new_data_renamed))
+        return(invisible(.with_outcome(new_data_renamed, 0L, validation_errors)))
       }
     } else {
       cli::cli_alert_success("All {nrow(new_data_renamed)} links passed validation")
@@ -552,9 +566,11 @@ get_linktypes <- function(con = NULL, scope = NULL) {
   cli::cli_h3("Data to add:")
   print(data_to_add %>% dplyr::select(-dplyr::all_of("created_at")))
 
+  n_added <- 0L
   if (launch_adding_data) {
     tryCatch({
       .db_append_table(actual_con, "data_link_specimens", data_to_add)
+      n_added <- nrow(data_to_add)
       cli::cli_alert_success("Added {nrow(data_to_add)} links to data_link_specimens table")
     }, error = function(e) {
       cli::cli_alert_danger("Failed to add links: {e$message}")
@@ -564,7 +580,7 @@ get_linktypes <- function(con = NULL, scope = NULL) {
     cli::cli_alert_warning("Dry run mode - set launch_adding_data=TRUE to actually add links")
   }
 
-  return(invisible(data_to_add))
+  return(invisible(.with_outcome(data_to_add, n_added, validation_errors)))
 }
 
 

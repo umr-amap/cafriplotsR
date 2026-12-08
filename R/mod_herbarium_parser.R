@@ -60,6 +60,12 @@ mod_herbarium_parser_server <- function(id, individuals_data, i18n) {
     parsed_data <- shiny::reactiveVal(NULL)
     parsing_complete <- shiny::reactiveVal(FALSE)
 
+    # A new selection of individuals (or none) makes the parse stale
+    shiny::observeEvent(individuals_data(), {
+      parsed_data(NULL)
+      parsing_complete(FALSE)
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+
     # Parse herbarium info when button clicked
     shiny::observeEvent(input$parse_herbarium, {
       shiny::req(individuals_data())
@@ -228,144 +234,151 @@ mod_herbarium_parser_server <- function(id, individuals_data, i18n) {
 
 #' Parse Herbarium Columns (Internal Helper)
 #'
-#' Extracts collector names and specimen numbers from herbarium_nbe_char
-#' and herbarium_nbe_type columns. Determines link type based on column content.
+#' Extracts every collector and specimen number from the herbarium_nbe_char
+#' and herbarium_nbe_type columns, one row per reference. A tree can carry
+#' several references: several numbers in one cell, and both columns filled.
 #'
-#' @param individuals Data frame with columns: id_n, herbarium_nbe_char, herbarium_nbe_type
+#' - herbarium_nbe_type gives `type_individual` links: the specimen was
+#'   collected from this tree.
+#' - herbarium_nbe_char gives `referenced_individual` links: the tree was
+#'   identified as the same species as the specimen.
 #'
-#' @return Data frame with parsed information
+#' The same reference written in both columns of one tree is kept once, as
+#' `type_individual`.
+#'
+#' @param individuals Data frame with columns: id_n, herbarium_nbe_char,
+#'   herbarium_nbe_type, and optionally tag, code_individu, plot_name, idtax_n
+#'
+#' @return Data frame with one row per reference: id_n, tag, code_individu,
+#'   plot_name, idtax_n, extracted_collector, extracted_number,
+#'   extracted_suffix, link_type, source_column, original_value
 #' @keywords internal
 .parse_herbarium_columns <- function(individuals) {
 
-  # Initialize result list
+  columns <- c(herbarium_nbe_type = "type_individual",
+               herbarium_nbe_char = "referenced_individual")
+
+  get_col <- function(name, i) {
+    if (name %in% names(individuals)) individuals[[name]][i] else NA
+  }
+
   parsed_list <- list()
 
   for (i in seq_len(nrow(individuals))) {
-    row <- individuals[i, ]
+    for (column in names(columns)) {
+      value <- get_col(column, i)
+      refs <- .extract_herbarium_refs(value)
+      if (nrow(refs) == 0) next
 
-    herb_nbe_char <- row$herbarium_nbe_char
-    herb_type <- row$herbarium_nbe_type
-
-    # Skip if both are NA
-    if ((is.na(herb_nbe_char) || herb_nbe_char == "") && (is.na(herb_type) || herb_type == "")) {
-      next
-    }
-
-    # Parse herbarium_nbe_char - ALWAYS referenced_individual
-    # This column indicates trees field-identified as same species as the specimen tree
-    if (!is.na(herb_nbe_char) && herb_nbe_char != "") {
-      parsed_nbe <- .extract_collector_and_number(herb_nbe_char)
-
-      if (!is.null(parsed_nbe)) {
-        parsed_list[[length(parsed_list) + 1]] <- data.frame(
-          id_n = row$id_n,
-          tag = row$tag,
-          code_individu = row$code_individu,
-          plot_name = row$plot_name,
-          idtax_n = row$idtax_n,
-          extracted_collector = parsed_nbe$collector,
-          extracted_number = parsed_nbe$number,
-          link_type = "referenced_individual",
-          source_column = "herbarium_nbe_char",
-          original_value = herb_nbe_char,
-          stringsAsFactors = FALSE
-        )
-      }
-    }
-
-    # Parse herbarium_nbe_type - ALWAYS type_individual
-    # This column indicates the ACTUAL tree where the specimen was collected
-    if (!is.na(herb_type) && herb_type != "") {
-      parsed_type <- .extract_collector_and_number(herb_type)
-
-      if (!is.null(parsed_type)) {
-        parsed_list[[length(parsed_list) + 1]] <- data.frame(
-          id_n = row$id_n,
-          tag = row$tag,
-          code_individu = row$code_individu,
-          plot_name = row$plot_name,
-          idtax_n = row$idtax_n,
-          extracted_collector = parsed_type$collector,
-          extracted_number = parsed_type$number,
-          link_type = "type_individual",
-          source_column = "herbarium_nbe_type",
-          original_value = herb_type,
-          stringsAsFactors = FALSE
-        )
-      }
+      parsed_list[[length(parsed_list) + 1]] <- data.frame(
+        id_n = get_col("id_n", i),
+        tag = get_col("tag", i),
+        code_individu = get_col("code_individu", i),
+        plot_name = get_col("plot_name", i),
+        idtax_n = get_col("idtax_n", i),
+        extracted_collector = refs$collector,
+        extracted_number = refs$number,
+        extracted_suffix = refs$suffix,
+        link_type = columns[[column]],
+        source_column = column,
+        original_value = as.character(value),
+        stringsAsFactors = FALSE
+      )
     }
   }
 
-  # Combine into data frame
   if (length(parsed_list) == 0) {
     return(data.frame())
   }
 
   parsed_df <- dplyr::bind_rows(parsed_list)
 
-  # Deduplicate: for individuals with both link types, keep only type_individual
-  # (type_individual has higher confidence than referenced_individual)
-  parsed_df <- parsed_df %>%
-    dplyr::group_by(id_n) %>%
-    dplyr::filter(
-      dplyr::n() == 1 | link_type == "type_individual"
-    ) %>%
-    dplyr::slice(1) %>%  # In case type_individual itself appears more than once
-    dplyr::ungroup()
-
-  return(parsed_df)
+  # One row per reference and link type; a reference written in both columns
+  # of a tree is the tree's type specimen
+  parsed_df %>%
+    dplyr::distinct(.data$id_n, .data$extracted_collector, .data$extracted_number,
+                    .data$extracted_suffix, .data$link_type, .keep_all = TRUE) %>%
+    dplyr::group_by(.data$id_n, .data$extracted_collector, .data$extracted_number,
+                    .data$extracted_suffix) %>%
+    dplyr::filter(dplyr::n() == 1 | .data$link_type == "type_individual") %>%
+    dplyr::ungroup() %>%
+    as.data.frame(stringsAsFactors = FALSE)
 }
 
 
-#' Extract Collector and Number from Herbarium String (Internal Helper)
+#' Extract Specimen References from a Herbarium String (Internal Helper)
 #'
-#' Parses a string like "Dauby 1234" into collector name and number.
+#' Reads every collector and number written in one herbarium cell. A number
+#' takes the collector written before it, or the previous number's collector
+#' when only separators come in between:
 #'
-#' @param herbarium_string Character string with collector and number
+#' - `"Dauby 1234"` gives Dauby 1234
+#' - `"Dauby 1234; 1240"` and `"Dauby 1234 et 1240"` give Dauby 1234 and
+#'   Dauby 1240
+#' - `"Dauby 1234 / Senterre 55"` gives Dauby 1234 and Senterre 55
+#' - `"Dauby 1234a"` gives Dauby 1234 with suffix `"a"`
+#' - `"Dauby & Senterre 1234"` gives `"Dauby & Senterre"` 1234: the collector
+#'   string is matched to a collector in the next step
 #'
-#' @return List with collector and number, or NULL if parsing fails
+#' Text in parentheses is ignored (herbarium codes, years).
+#'
+#' @param herbarium_string Character string
+#'
+#' @return Data frame with collector, number (integer) and suffix (lower case,
+#'   `NA` when none); zero rows when nothing could be read
 #' @keywords internal
-.extract_collector_and_number <- function(herbarium_string) {
+.extract_herbarium_refs <- function(herbarium_string) {
+  empty <- data.frame(collector = character(), number = integer(),
+                      suffix = character(), stringsAsFactors = FALSE)
 
-  if (is.na(herbarium_string) || herbarium_string == "") {
-    return(NULL)
+  if (length(herbarium_string) != 1 || is.na(herbarium_string)) return(empty)
+  s <- enc2utf8(as.character(herbarium_string))
+
+  s <- gsub("\\([^)]*\\)", " ", s)                       # (BRLU), (2015)
+  s <- gsub("(?i)\\bn(?:o|\u00b0|\u00ba)\\.?\\s*(?=\\d)", " ", s, perl = TRUE)  # no 1234
+  s <- gsub("[.#_\u00b0\u00ba]", " ", s, perl = TRUE)
+  s <- gsub("\\s+", " ", trimws(s))
+  if (s == "") return(empty)
+
+  # A number, with up to three letters stuck to it as suffix (1234a, 1234bis)
+  pattern <- "(?<![[:alnum:]])(\\d+)([[:alpha:]]{0,3})(?![[:alnum:]])"
+  hits <- gregexpr(pattern, s, perl = TRUE)[[1]]
+  if (hits[1] == -1) return(empty)
+
+  starts <- as.integer(hits)
+  ends <- starts + attr(hits, "match.length") - 1L
+  cap_start <- attr(hits, "capture.start")
+  cap_len <- attr(hits, "capture.length")
+
+  connector <- "(?i)^(?:[\\s;,/&+:-]|\\bet\\b|\\band\\b)+|(?:[\\s;,/&+:-]|\\bet\\b|\\band\\b)+$"
+  clean <- function(x) trimws(gsub(connector, "", x, perl = TRUE))
+
+  collectors <- character(length(starts))
+  previous <- NA_character_
+  for (k in seq_along(starts)) {
+    from <- if (k == 1) 1L else ends[k - 1] + 1L
+    before <- clean(substr(s, from, starts[k] - 1L))
+    collectors[k] <- if (nzchar(before)) before else previous
+    previous <- collectors[k]
   }
 
-  # Clean string
-  cleaned <- herbarium_string
-  cleaned <- stringr::str_replace(cleaned, "-", " ")
-  cleaned <- stringr::str_replace_all(cleaned, "[.]", " ")
-
-  # Extract number using readr::parse_number
-  number <- tryCatch({
-    num <- readr::parse_number(cleaned)
-    # Handle negative numbers
-    if (!is.na(num) && num < 1) {
-      num <- num * -1
-    }
-    as.integer(num)
-  }, error = function(e) {
-    NA_integer_
-  }, warning = function(w) {
-    NA_integer_
-  })
-
-  # If no number found, return NULL
-  if (is.na(number)) {
-    return(NULL)
+  # "1234 Dauby": the collector written after a lone number
+  if (length(starts) == 1 && is.na(collectors[1])) {
+    after <- clean(substr(s, ends[1] + 1L, nchar(s)))
+    if (nzchar(after)) collectors[1] <- after
   }
 
-  # Extract collector name by removing the number
-  collector <- stringr::str_replace(cleaned, as.character(number), "")
-  collector <- stringr::str_trim(collector)
-
-  # If collector is empty, return NULL
-  if (collector == "") {
-    return(NULL)
-  }
-
-  return(list(
-    collector = collector,
-    number = number
+  numbers <- suppressWarnings(as.integer(
+    substring(s, cap_start[, 1], cap_start[, 1] + cap_len[, 1] - 1L)
   ))
+  suffixes <- tolower(substring(s, cap_start[, 2], cap_start[, 2] + cap_len[, 2] - 1L))
+  suffixes[suffixes == ""] <- NA_character_
+
+  out <- data.frame(collector = collectors, number = numbers, suffix = suffixes,
+                    stringsAsFactors = FALSE)
+  out <- out[!is.na(out$collector) & nzchar(out$collector) & !is.na(out$number), ,
+             drop = FALSE]
+  out <- unique(out)
+  rownames(out) <- NULL
+  out
 }

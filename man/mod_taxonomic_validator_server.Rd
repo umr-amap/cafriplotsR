@@ -4,19 +4,31 @@
 \alias{mod_taxonomic_validator_server}
 \title{Taxonomic Validator Module - Server}
 \usage{
-mod_taxonomic_validator_server(id, preliminary_links, con_taxa, i18n)
+mod_taxonomic_validator_server(
+  id,
+  preliminary_links,
+  con_taxa,
+  i18n,
+  con = NULL
+)
 }
 \arguments{
 \item{id}{Module namespace ID}
 
-\item{preliminary_links}{Reactive containing retrieved specimens from Step 4}
+\item{preliminary_links}{Reactive containing the references retrieved in
+Step 4 (one row per reference, `id_specimen` missing when not found)}
 
-\item{con_taxa}{Reactive taxa database connection pool}
+\item{con_taxa}{Reactive taxa database connection pool. Kept for
+compatibility: taxon names are read through `add_taxa_table_taxa()`.}
 
 \item{i18n}{Reactive returning translator object}
+
+\item{con}{Reactive main database connection pool, used to read the stored
+links, trees and specimens.}
 }
 \value{
-Reactive list containing validated links
+List of reactives: `validated_links`, the plan of changes from
+  `.link_review_plan()` once confirmed, and `is_complete`
 }
 \description{
 Taxonomic Validator Module - Server
