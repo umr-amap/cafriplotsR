@@ -5375,6 +5375,14 @@ backup_direct_records <- function(changes, config, con) {
   backup_data <- current %>%
     dplyr::select(dplyr::any_of(backup_cols)) %>%
     dplyr::mutate(date_modified = Sys.Date(), modif_type = paste(unique(changes$column), collapse = ","))
+
+  # data_modif_y/m/d of an archive row date the change, as in
+  # .archive_individuals() and .apply_taxon_revisions(): the copy of the
+  # record would otherwise carry the date of its previous state
+  modif_date_cols <- c(data_modif_y = "%Y", data_modif_m = "%m", data_modif_d = "%d")
+  for (col in intersect(names(modif_date_cols), DBI::dbListFields(con, config$backup_table))) {
+    backup_data[[col]] <- as.integer(format(Sys.Date(), modif_date_cols[[col]]))
+  }
   
   DBI::dbWriteTable(con, config$backup_table, backup_data, append = TRUE, row.names = FALSE)
   
