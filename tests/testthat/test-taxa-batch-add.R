@@ -43,6 +43,18 @@ test_that(".check_batch_review() rejects foreign tables and cleans spreadsheet v
   expect_true(all(c("idtax_n", "note", "n_synonymy_candidates") %in% names(out)))
 })
 
+test_that(".batch_input_names() finds the names column of a plain data frame", {
+  expect_equal(.batch_input_names(data.frame(x = c("A b", "C d"))), c("A b", "C d"))
+  expect_equal(.batch_input_names(dplyr::tibble(Taxon = "A b", n = 3)), "A b")
+  expect_equal(.batch_input_names(data.frame(name = factor("A b"), plot = "P1")), "A b")
+  # ambiguous or no names column
+  expect_error(.batch_input_names(data.frame(a = "A b", b = "C d")),
+               "which column holds the names")
+  expect_error(.batch_input_names(data.frame(name = "A b", taxon = "C d")),
+               "which column holds the names")
+  expect_error(.batch_input_names(data.frame()), "which column holds the names")
+})
+
 test_that(".write_batch_review() writes nothing when no row is ready", {
   review <- dplyr::tibble(input_name = "A b", status = "not_found")
   expect_identical(.write_batch_review(review, con = NULL), review)

@@ -80,6 +80,7 @@
 
 ### New Features
 
+* **`add_taxa_from_backbones()` takes a spreadsheet of names** (`R/taxa_batch_add.R`) - a data frame, such as one read with `readxl::read_excel()`: its only column, or else its column named `input_name`, `name`, `names`, `taxon`, `taxa` or `species` (any case). A data frame with a `status` column is still read as the review table of a dry run coming back
 * **`process_openforis_census()` reads the remeasure export, and several devices at once** (`R/openforis_processing.R`) - the remeasure form, the standard since the Bouamir census of November 2026, puts the tagged trees in `arbre.xlsx` and the recruits in `recrue.xlsx`, and shows the previous POM, light and observations, asking whether they changed. `format = "auto"` (default) detects it; `"legacy"` still reads the single tree table. With `carry_forward = TRUE` (default) the previous value is recorded for this census on live stems where it did not change
   - `data_dir`, `tree_file`, `recruit_file` and `plot_file` take one path per device and read them together; a tag entered on two devices is reported in `duplicated_stems`
   - `census` can differ between plots: a vector named by plot, or a data frame with `plot_name` and `census`

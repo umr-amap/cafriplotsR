@@ -13,9 +13,12 @@ add_taxa_from_backbones(
 )
 }
 \arguments{
-\item{x}{Character vector of names (genus, species and optionally
-infraspecific rank and epithet, without authors), or the data frame
-returned by a previous dry run.}
+\item{x}{Names to add (genus, species and optionally infraspecific rank
+and epithet, without authors), as a character vector or as a data frame
+such as a spreadsheet read with `readxl::read_excel()`: its only column,
+or else its column named `input_name`, `name`, `names`, `taxon`, `taxa`
+or `species` (any case). Or the data frame returned by a previous dry
+run, recognised by its `status` column.}
 
 \item{min_similarity}{Numeric in 0-1. Internal names scoring at least this
 against a name are examined as possible duplicates of it. Default `0.5`.}
@@ -104,6 +107,10 @@ review <- add_taxa_from_backbones(
   con_taxa = con_taxa
 )
 table(review$status)
+
+# Or a list of names kept in a spreadsheet
+review <- add_taxa_from_backbones(readxl::read_excel("new_names.xlsx"),
+                                  con_taxa = con_taxa)
 
 # Optional: review in Excel, set status to anything but "ready" to skip a row
 writexl::write_xlsx(review, "taxa_review.xlsx")

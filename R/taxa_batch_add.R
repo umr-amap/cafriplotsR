@@ -47,9 +47,12 @@
 #' name of the new one) are listed in `synonymy_candidates` but never applied:
 #' set them in the app, or with the synonymy functions, after review.
 #'
-#' @param x Character vector of names (genus, species and optionally
-#'   infraspecific rank and epithet, without authors), or the data frame
-#'   returned by a previous dry run.
+#' @param x Names to add (genus, species and optionally infraspecific rank
+#'   and epithet, without authors), as a character vector or as a data frame
+#'   such as a spreadsheet read with `readxl::read_excel()`: its only column,
+#'   or else its column named `input_name`, `name`, `names`, `taxon`, `taxa`
+#'   or `species` (any case). Or the data frame returned by a previous dry
+#'   run, recognised by its `status` column.
 #' @param min_similarity Numeric in 0-1. Internal names scoring at least this
 #'   against a name are examined as possible duplicates of it. Default `0.5`.
 #' @param prefer Character vector of backbone codes, in the order in which they
@@ -100,6 +103,10 @@
 #' )
 #' table(review$status)
 #'
+#' # Or a list of names kept in a spreadsheet
+#' review <- add_taxa_from_backbones(readxl::read_excel("new_names.xlsx"),
+#'                                   con_taxa = con_taxa)
+#'
 #' # Optional: review in Excel, set status to anything but "ready" to skip a row
 #' writexl::write_xlsx(review, "taxa_review.xlsx")
 #' review <- readxl::read_excel("taxa_review.xlsx")
@@ -120,6 +127,10 @@ add_taxa_from_backbones <- function(x,
   on.exit({
     if (inherits(con_taxa, "Pool")) pool::poolReturn(actual_con)
   }, add = TRUE)
+
+  # A data frame with a status column is a review table coming back; any other
+  # data frame is a list of names, e.g. a spreadsheet read with readxl
+  if (is.data.frame(x) && !"status" %in% names(x)) x <- .batch_input_names(x)
 
   review <- if (is.data.frame(x)) {
     .check_batch_review(x)
@@ -351,6 +362,23 @@ add_taxa_from_backbones <- function(x,
   cli::cli_progress_done()
 
   review
+}
+
+
+# The names column of a data frame that is not a review table: its only
+# column, or else the one called input_name, name, taxon or species
+.batch_input_names <- function(df) {
+  if (ncol(df) == 1) return(as.character(df[[1]]))
+  candidates <- c("input_name", "name", "names", "taxon", "taxa", "species")
+  col <- names(df)[tolower(names(df)) %in% candidates]
+  if (length(col) != 1) {
+    stop("Cannot tell which column holds the names: pass a data frame with ",
+         "one column, or one column named ",
+         paste(candidates, collapse = ", "),
+         " (or a review table from a dry run, which has a status column)",
+         call. = FALSE)
+  }
+  as.character(df[[col]])
 }
 
 
