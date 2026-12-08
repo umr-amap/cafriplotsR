@@ -196,13 +196,7 @@ generate_specimen_labels <- function(
     if (is.null(col) || !col %in% names(data)) {
       return(rep("", n))
     }
-    raw <- data[[col]]
-    is_missing <- is.na(raw)
-    v <- as.character(raw)
-    v[is_missing] <- ""
-    v <- gsub("(?<![A-Za-z])(NA|NaN|<NA>)(?![A-Za-z])", "", v, perl = TRUE)
-    v <- gsub("\\s+", " ", v)
-    trimws(v)
+    .clean_label_text(data[[col]])
   }
 
   specimen <- get_col(specimen_col)
@@ -464,6 +458,27 @@ generate_specimen_labels <- function(
   }
 
   invisible(output_file)
+}
+
+#' Clean a column for printing on a label
+#'
+#' Vectorised. Missing values of any type (including \code{NaN}) become
+#' \code{""}; stray \code{NA} / \code{NaN} / \code{<NA>} tokens embedded in
+#' otherwise valid text (e.g. \code{"Xylopia NA"}) are removed, without
+#' touching words that merely contain "NA" (e.g. "Annonaceae"), and
+#' whitespace is collapsed.
+#'
+#' @param raw A vector.
+#' @return A character vector of the same length.
+#' @keywords internal
+#' @noRd
+.clean_label_text <- function(raw) {
+  is_missing <- is.na(raw)
+  v <- as.character(raw)
+  v[is_missing] <- ""
+  v <- gsub("(?<![A-Za-z])(NA|NaN|<NA>)(?![A-Za-z])", "", v, perl = TRUE)
+  v <- gsub("\\s+", " ", v)
+  trimws(v)
 }
 
 #' Format a collection date for a specimen label

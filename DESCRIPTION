@@ -63,7 +63,9 @@ Suggests:
     withr,
     chromote,
     RSQLite,
-    zip
+    zip,
+    png,
+    jpeg
 Encoding: UTF-8
 LazyData: true
 VignetteBuilder: knitr
