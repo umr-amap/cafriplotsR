@@ -223,7 +223,7 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
         style = "margin-top: 30px; padding: 20px; border-top: 1px solid #dee2e6;",
         shiny::fluidRow(
           shiny::column(
-            6,
+            4,
             shiny::actionButton(
               "nav_back",
               shiny::tagList(shiny::icon("arrow-left"), " ", i18n$t("Back")),
@@ -231,7 +231,12 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
             )
           ),
           shiny::column(
-            6,
+            4,
+            style = "text-align: center;",
+            shiny::uiOutput("start_over_button")
+          ),
+          shiny::column(
+            4,
             style = "text-align: right;",
             shiny::actionButton(
               "nav_next",
@@ -299,6 +304,10 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
       validated_links = NULL,
       final_results = NULL
     )
+
+    # Bumped to clear the collector matches of Step 3. Steps 2, 4, 5 and 6
+    # clear themselves when the step before them changes.
+    matcher_reset <- shiny::reactiveVal(0)
 
     # ===== TEXT OUTPUTS =====
     output$app_title <- shiny::renderText({
@@ -538,8 +547,16 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
         if (!is.null(parsed) && nrow(parsed) > 0) {
           step_data$parsed_data <- parsed
           step_data$step2_complete <- TRUE
+        } else {
+          step_data$parsed_data <- NULL
+          step_data$step2_complete <- FALSE
         }
       })
+
+      # New parsed references: the collector matches must be redone
+      shiny::observeEvent(step_data$parsed_data, {
+        matcher_reset(matcher_reset() + 1)
+      }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
       # Step 3: Match Collectors (using existing mod_lookup_matcher)
       # Prepare invalid_values for lookup matcher
@@ -553,7 +570,8 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
       matcher_output <- mod_lookup_matcher_server(
         "matcher",
         invalid_values = invalid_collectors,
-        con = pool_main
+        con = pool_main,
+        reset = matcher_reset
       )
 
       shiny::observe({
@@ -561,6 +579,9 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
           matches <- matcher_output$matches()
           step_data$collector_matches <- matches
           step_data$step3_complete <- TRUE
+        } else {
+          step_data$collector_matches <- NULL
+          step_data$step3_complete <- FALSE
         }
       })
 
@@ -575,10 +596,9 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
 
       shiny::observe({
         retrieved <- retriever_output$retrieved_specimens()
-        if (!is.null(retrieved)) {
-          step_data$retrieved_specimens <- retrieved
-          step_data$step4_complete <- retriever_output$is_complete()
-        }
+        step_data$retrieved_specimens <- retrieved
+        step_data$step4_complete <- !is.null(retrieved) &&
+          isTRUE(retriever_output$is_complete())
       })
 
       # Step 5: Validate Taxonomy
@@ -586,15 +606,15 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
         "validator",
         preliminary_links = shiny::reactive(step_data$retrieved_specimens),
         con_taxa = pool_taxa,
-        i18n = i18n_reactive
+        i18n = i18n_reactive,
+        con = pool_main
       )
 
       shiny::observe({
         validated <- validator_output$validated_links()
-        if (!is.null(validated)) {
-          step_data$validated_links <- validated
-          step_data$step5_complete <- validator_output$is_complete()
-        }
+        step_data$validated_links <- validated
+        step_data$step5_complete <- !is.null(validated) &&
+          isTRUE(validator_output$is_complete())
       })
 
       # Step 6: Execute Link Creation
@@ -609,8 +629,57 @@ launch_individual_specimen_linking_app <- function(lang = "fr") {
         if (executor_output$is_complete()) {
           step_data$final_results <- executor_output$results()
           step_data$step6_complete <- TRUE
+        } else {
+          step_data$final_results <- NULL
+          step_data$step6_complete <- FALSE
         }
       })
+    })
+
+    # ===== START OVER =====
+    # Back to Step 1 with every later step cleared. Clearing the selected
+    # individuals is enough: each step clears itself when the step before it
+    # changes. The plot filters are kept, ready to be changed.
+    start_over <- function() {
+      step_data$individuals_data <- NULL
+      step_data$step1_complete <- FALSE
+      current_step(1)
+    }
+
+    output$start_over_button <- shiny::renderUI({
+      shiny::req(current_step() > 1)
+      done <- isTRUE(step_data$step6_complete)
+      shiny::actionButton(
+        "start_over",
+        shiny::tagList(shiny::icon("redo"), " ",
+                       i18n_reactive()$t("New selection")),
+        class = if (done) "btn-success" else "btn-outline-secondary",
+        title = i18n_reactive()$t("Go back to Step 1 to work on other plots")
+      )
+    })
+
+    shiny::observeEvent(input$start_over, {
+      # Nothing pending once the changes are applied: no need to confirm
+      if (isTRUE(step_data$step6_complete)) {
+        start_over()
+        return()
+      }
+      tr <- i18n_reactive()
+      shiny::showModal(shiny::modalDialog(
+        title = tr$t("Start a new selection?"),
+        shiny::p(tr$t("The work done in Steps 2 to 6 will be cleared. Links already written to the database are kept.")),
+        footer = shiny::tagList(
+          shiny::modalButton(tr$t("Cancel")),
+          shiny::actionButton("confirm_start_over", tr$t("Start over"),
+                              class = "btn-warning")
+        ),
+        easyClose = TRUE
+      ))
+    })
+
+    shiny::observeEvent(input$confirm_start_over, {
+      shiny::removeModal()
+      start_over()
     })
 
     # ===== NAVIGATION =====

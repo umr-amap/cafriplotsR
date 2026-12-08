@@ -1,7 +1,11 @@
-# Taxonomic Validator Module
+# Taxonomic Validator Module (Step 5: review links)
 #
-# Module for validating taxonomic matches between individuals and specimens
-# and allowing user review of potential links
+# For every tree of the batch, shows the links proposed from its herbarium
+# columns together with the links already stored in the database, checks them
+# (taxonomy, type conflicts, identification the tree will take) and lets the
+# user decide which links the tree keeps. A ticked link exists after
+# confirmation: unticking a new link skips it, unticking a stored link removes
+# it. The data model lives in R/specimen_link_review.R.
 
 #' Taxonomic Validator Module - UI
 #'
@@ -18,30 +22,24 @@ mod_taxonomic_validator_ui <- function(id, i18n) {
       shiny::h3(
         shiny::icon("check-circle"),
         " ",
-        i18n$t("Step 5: Validate Taxonomic Matches"),
+        i18n$t("Step 5: Review Links"),
         style = "color: #495057; margin-bottom: 20px;"
       ),
 
       shiny::p(
-        i18n$t("Review taxonomic matches between individuals and specimens. Links with different genus identifications require manual review."),
+        i18n$t("For each tree, the links proposed from the herbarium columns are shown with the links already in the database. A ticked link will exist after confirmation: untick a new link to skip it, untick a stored link to remove it."),
         style = "color: #6c757d; font-size: 16px; margin-bottom: 30px;"
       ),
 
-      # Validate button
       shiny::actionButton(
         ns("validate_taxonomy"),
-        shiny::tagList(shiny::icon("microscope"), paste0(" ", i18n$t("Validate Taxonomy"))),
+        shiny::tagList(shiny::icon("microscope"), paste0(" ", i18n$t("Build Review"))),
         class = "btn-primary btn-lg",
         style = "margin-bottom: 30px;"
       ),
 
-      # Validation results
       shiny::uiOutput(ns("validation_summary")),
-
-      # Filter controls
       shiny::uiOutput(ns("filter_controls")),
-
-      # Interactive review table
       shiny::uiOutput(ns("review_table_ui"))
     )
   )
@@ -51,892 +49,659 @@ mod_taxonomic_validator_ui <- function(id, i18n) {
 #' Taxonomic Validator Module - Server
 #'
 #' @param id Module namespace ID
-#' @param preliminary_links Reactive containing retrieved specimens from Step 4
-#' @param con_taxa Reactive taxa database connection pool
+#' @param preliminary_links Reactive containing the references retrieved in
+#'   Step 4 (one row per reference, `id_specimen` missing when not found)
+#' @param con_taxa Reactive taxa database connection pool. Kept for
+#'   compatibility: taxon names are read through `add_taxa_table_taxa()`.
 #' @param i18n Reactive returning translator object
-#' @return Reactive list containing validated links
+#' @param con Reactive main database connection pool, used to read the stored
+#'   links, trees and specimens.
+#' @return List of reactives: `validated_links`, the plan of changes from
+#'   `.link_review_plan()` once confirmed, and `is_complete`
 #' @keywords internal
 #' @export
-mod_taxonomic_validator_server <- function(id, preliminary_links, con_taxa, i18n) {
+mod_taxonomic_validator_server <- function(id, preliminary_links, con_taxa, i18n,
+                                           con = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
-    # Storage for validation data
-    validated_data <- shiny::reactiveVal(NULL)
-    final_validated_links <- shiny::reactiveVal(NULL)
-    user_decisions <- shiny::reactiveValues()
+    review <- shiny::reactiveVal(NULL)
+    final_plan <- shiny::reactiveVal(NULL)
     validation_complete <- shiny::reactiveVal(FALSE)
-    # Trigger to update table data via replaceData (preserves sort order)
+    # Bumped when a review is built (full table render) and when decisions
+    # change (data replaced in place, keeping sort and page)
+    review_built <- shiny::reactiveVal(0)
     decisions_changed <- shiny::reactiveVal(0)
-    # Proxy for updating table data without full re-render
     proxy <- DT::dataTableProxy("review_table", session = session)
 
-    # Internal helper: build the display data.frame for the review table.
-    # Accepts plain (non-reactive) values so it can be called from both
-    # renderDataTable (with isolate) and the replaceData observer.
-    .build_display_data <- function(validated_input, decisions_list,
-                                    filter_match_val, filter_priority_val,
-                                    i18n_obj) {
-      validated <- validated_input
-      validated$original_row_index <- seq_len(nrow(validated))
+    main_con <- function() if (is.function(con)) con() else con
 
-      if (!is.null(filter_match_val) && filter_match_val != "all") {
-        validated <- validated %>% dplyr::filter(taxonomic_match == filter_match_val)
-      }
-      if (!is.null(filter_priority_val) && filter_priority_val != "all") {
-        validated <- validated %>% dplyr::filter(validation_status == filter_priority_val)
-      }
-
-      display_data <- validated
-      display_data$action <- sapply(seq_len(nrow(validated)), function(i) {
-        original_idx <- validated$original_row_index[i]
-        row_id <- paste0("row_", original_idx)
-        decision <- decisions_list[[paste0(row_id, "_decision")]]
-        if (is.null(decision) || decision == "accept") {
-          sprintf(
-            '<button class="btn btn-xs btn-warning" onclick="Shiny.setInputValue(\'validator-toggle_row\', %d, {priority: \'event\'})">&#x2717; Reject</button>',
-            original_idx
-          )
-        } else {
-          sprintf(
-            '<button class="btn btn-xs btn-success" onclick="Shiny.setInputValue(\'validator-toggle_row\', %d, {priority: \'event\'})">&#x2713; Accept</button>',
-            original_idx
-          )
-        }
-      })
-
-      display_data$selection_status <- sapply(seq_len(nrow(validated)), function(i) {
-        original_idx <- validated$original_row_index[i]
-        row_id <- paste0("row_", original_idx)
-        decision <- decisions_list[[paste0(row_id, "_decision")]]
-        if (is.null(decision) || decision == "accept") "\u2713 Selected" else "\u2717 Rejected"
-      })
-
-      display_cols <- c(
-        "action", "selection_status",
-        "id_n", "tag", "plot_name",
-        "collector_name", "extracted_number",
-        "individual_family", "individual_genus", "individual_species",
-        "specimen_family", "specimen_genus", "specimen_species",
-        "difference_indicator", "taxonomic_match", "validation_status", "link_type"
+    visible_rows <- function() {
+      .review_visible_rows(
+        review(), input$show_trees, input$filter_plots, isTRUE(input$hide_unchanged)
       )
-      display_data <- display_data %>% dplyr::select(dplyr::any_of(display_cols))
-
-      if (nrow(display_data) == 0) return(NULL)
-
-      cn <- colnames(display_data)
-      cn[cn == "action"]              <- i18n_obj$t("Action")
-      cn[cn == "selection_status"]    <- i18n_obj$t("Status")
-      cn[cn == "id_n"]                <- "ID"
-      cn[cn == "tag"]                 <- i18n_obj$t("Tag")
-      cn[cn == "plot_name"]           <- i18n_obj$t("Plot")
-      cn[cn == "collector_name"]      <- i18n_obj$t("Collector")
-      cn[cn == "extracted_number"]    <- i18n_obj$t("Number")
-      cn[cn == "individual_family"]   <- i18n_obj$t("Ind. Family")
-      cn[cn == "individual_genus"]    <- i18n_obj$t("Ind. Genus")
-      cn[cn == "individual_species"]  <- i18n_obj$t("Ind. Species")
-      cn[cn == "specimen_family"]     <- i18n_obj$t("Spec. Family")
-      cn[cn == "specimen_genus"]      <- i18n_obj$t("Spec. Genus")
-      cn[cn == "specimen_species"]    <- i18n_obj$t("Spec. Species")
-      cn[cn == "difference_indicator"] <- i18n_obj$t("Difference")
-      cn[cn == "taxonomic_match"]     <- i18n_obj$t("Match Type")
-      cn[cn == "validation_status"]   <- i18n_obj$t("Validation")
-      cn[cn == "link_type"]           <- i18n_obj$t("Link Type")
-      colnames(display_data) <- cn
-
-      display_data
     }
 
-    # Validate taxonomy when button clicked
+    set_review <- function(new_review) {
+      review(.assess_link_review(new_review))
+      validation_complete(FALSE)
+      decisions_changed(decisions_changed() + 1)
+    }
+
+    # New specimens (or none) make the review stale: clear it and its table
+    shiny::observeEvent(preliminary_links(), {
+      review(NULL)
+      final_plan(NULL)
+      validation_complete(FALSE)
+      review_built(0)
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+
+    # ---- Build the review ---------------------------------------------------
     shiny::observeEvent(input$validate_taxonomy, {
-      shiny::req(preliminary_links(), con_taxa())
+      shiny::req(preliminary_links())
 
-      links <- preliminary_links()
-
-      cli::cli_alert_info("Starting taxonomic validation with {nrow(links)} preliminary links")
-
-      # Filter to only found specimens (handle NA in match_status)
-      links_found <- links %>%
-        dplyr::filter(!is.na(match_status) & match_status == "found")
-
-      cli::cli_alert_info("Filtered to {nrow(links_found)} found specimens")
-
-      if (nrow(links_found) == 0) {
-        shiny::showNotification(
-          i18n()$t("No specimens found to validate."),
-          type = "warning",
-          duration = 5
-        )
+      if (is.null(main_con())) {
+        shiny::showNotification(i18n()$t("No database connection."), type = "error")
         return()
       }
 
-      shiny::withProgress(message = i18n()$t("Validating taxonomy..."), value = 0, {
+      links <- preliminary_links()
 
-        shiny::incProgress(0.3, detail = i18n()$t("Querying taxonomic information..."))
-
+      shiny::withProgress(message = i18n()$t("Building review..."), value = 0, {
         tryCatch({
-          cli::cli_alert_info("Step 1: Enriching with taxonomy")
+          con_main <- main_con()
+          batch_ids <- unique(links$id_n)
+          found_ids <- links$id_specimen[links$match_status %in% "found"]
 
-          # Enrich with taxonomic information
-          links_with_taxonomy <- .enrich_with_taxonomy(links_found, con_taxa())
+          taxa_con <- if (is.function(con_taxa)) con_taxa() else con_taxa
 
-          cli::cli_alert_success("Step 1 complete: {nrow(links_with_taxonomy)} links enriched")
+          # Rows of the same tree (id_n_reference): their links and their
+          # identification count for the tree, as in merge_individuals_taxa()
+          shiny::incProgress(0.1, detail = i18n()$t("Reading trees and specimens..."))
+          batch_rows <- .fetch_review_individuals(con_main, batch_ids)
+          groups <- .same_tree_groups(batch_rows, con_main, taxa_con)
+          member_ids <- unique(c(batch_ids, groups$id_n))
 
-          shiny::incProgress(0.6, detail = i18n()$t("Comparing taxonomy..."))
+          shiny::incProgress(0.2, detail = i18n()$t("Reading links already in the database..."))
+          stored <- .fetch_review_links(con_main, member_ids, found_ids)
 
-          cli::cli_alert_info("Step 2: Validating taxonomic matches")
+          individuals <- .fetch_review_individuals(con_main, c(member_ids, stored$id_n))
+          specimens <- .fetch_review_specimens(con_main, c(found_ids, stored$id_specimen))
+          history <- .fetch_review_id_history(con_main, individuals$id_n)
+          census <- .fetch_review_first_census(con_main, individuals$id_liste_plots)
 
-          # Validate taxonomic matches
-          links_validated <- .validate_taxonomic_matches(links_with_taxonomy)
-
-          cli::cli_alert_success("Step 2 complete: {nrow(links_validated)} links validated")
-
-          shiny::incProgress(0.9, detail = i18n()$t("Finalizing..."))
-
-          # Initialize user decisions - reject different_family and duplicate type links by default
-          for (i in seq_len(nrow(links_validated))) {
-            row_id <- paste0("row_", i)
-            # Auto-reject links with different family or duplicate type_individual
-            if ((!is.na(links_validated$taxonomic_match[i]) &&
-                 links_validated$taxonomic_match[i] == "different_family") ||
-                (!is.na(links_validated$has_duplicate_type[i]) &&
-                 links_validated$has_duplicate_type[i] == TRUE)) {
-              user_decisions[[paste0(row_id, "_decision")]] <- "reject"
-            } else {
-              user_decisions[[paste0(row_id, "_decision")]] <- "accept"
+          shiny::incProgress(0.3, detail = i18n()$t("Querying taxonomic information..."))
+          taxa <- tryCatch(
+            .fetch_review_taxa(c(specimens$spec_idtax, individuals$ind_idtax,
+                                 history$idtax_before)),
+            error = function(e) {
+              message("Note: Could not read taxon names (", e$message, ").")
+              shiny::showNotification(
+                i18n()$t("Taxon names could not be read: taxonomic checks are not available."),
+                type = "warning", duration = 10
+              )
+              .fetch_review_taxa(integer(0))
             }
-          }
-
-          validated_data(links_validated)
-          validation_complete(FALSE)  # User needs to review
-
-          shiny::incProgress(1, detail = i18n()$t("Complete!"))
-
-          n_exact <- sum(links_validated$taxonomic_match == "exact", na.rm = TRUE)
-          n_genus <- sum(links_validated$taxonomic_match == "same_genus", na.rm = TRUE)
-          n_family <- sum(links_validated$taxonomic_match == "same_family", na.rm = TRUE)
-          n_diff <- sum(links_validated$taxonomic_match == "different_family", na.rm = TRUE)
-          n_duplicates <- sum(links_validated$has_duplicate_type, na.rm = TRUE)
-
-          # Build notification message
-          notif_msg <- sprintf(
-            i18n()$t("Validation complete: %d exact, %d same genus, %d same family, %d different family"),
-            n_exact, n_genus, n_family, n_diff
           )
 
-          if (n_duplicates > 0) {
-            notif_msg <- paste0(
-              notif_msg,
-              sprintf(i18n()$t("\n⚠️ WARNING: %d duplicate type_individual links found and auto-rejected!"), n_duplicates)
-            )
-          }
+          linktypes <- get_linktypes(con_main, scope = "individual")
 
+          shiny::incProgress(0.2, detail = i18n()$t("Comparing taxonomy..."))
+          built <- .build_link_review(links, stored, individuals, specimens, taxa,
+                                      linktypes, groups = groups, history = history,
+                                      census = census)
+
+          review(built)
+          final_plan(NULL)
+          validation_complete(FALSE)
+          review_built(review_built() + 1)
+
+          plan <- .link_review_plan(built)
           shiny::showNotification(
-            notif_msg,
-            type = if (n_duplicates > 0) "warning" else "message",
-            duration = if (n_duplicates > 0) 10 else 5
+            sprintf(
+              i18n()$t("%d trees: %d new links proposed, %d links already in the database."),
+              length(unique(built$id_n[built$in_batch])),
+              sum(built$source == "new"),
+              sum(built$source %in% c("db", "both"))
+            ),
+            type = if (plan$n_errors > 0) "warning" else "message",
+            duration = 8
           )
-
         }, error = function(e) {
           shiny::showNotification(
-            paste(i18n()$t("Error validating taxonomy:"), e$message),
-            type = "error",
-            duration = NULL
+            paste(i18n()$t("Error building the review:"), e$message),
+            type = "error", duration = NULL
           )
         })
       })
     })
 
-    # Render validation summary
+    # ---- Summary ------------------------------------------------------------
     output$validation_summary <- shiny::renderUI({
-      shiny::req(validated_data())
-
-      validated <- validated_data()
-      n_total <- nrow(validated)
-      n_exact <- sum(validated$taxonomic_match == "exact", na.rm = TRUE)
-      n_genus <- sum(validated$taxonomic_match == "same_genus", na.rm = TRUE)
-      n_family <- sum(validated$taxonomic_match == "same_family", na.rm = TRUE)
-      n_diff <- sum(validated$taxonomic_match == "different_family", na.rm = TRUE)
-
-      shiny::tagList(
-        shiny::h4(i18n()$t("Validation Results"), style = "margin-top: 30px; margin-bottom: 15px;"),
-
-        shiny::fluidRow(
-          shiny::column(
-            3,
-            shiny::div(
-              class = "card",
-              style = "padding: 15px; background-color: #f8f9fa; border-left: 4px solid #007bff; text-align: center;",
-              shiny::h4(n_total, style = "margin: 0; color: #007bff;"),
-              shiny::p(i18n()$t("Total Links"), style = "margin: 5px 0 0 0; color: #6c757d; font-size: 12px;")
-            )
-          ),
-          shiny::column(
-            3,
-            shiny::div(
-              class = "card",
-              style = "padding: 15px; background-color: #f8f9fa; border-left: 4px solid #28a745; text-align: center;",
-              shiny::h4(n_exact, style = "margin: 0; color: #28a745;"),
-              shiny::p(i18n()$t("Exact Match"), style = "margin: 5px 0 0 0; color: #6c757d; font-size: 12px;")
-            )
-          ),
-          shiny::column(
-            2,
-            shiny::div(
-              class = "card",
-              style = "padding: 15px; background-color: #f8f9fa; border-left: 4px solid #ffc107; text-align: center;",
-              shiny::h4(n_genus, style = "margin: 0; color: #ffc107;"),
-              shiny::p(i18n()$t("Same Genus"), style = "margin: 5px 0 0 0; color: #6c757d; font-size: 12px;")
-            )
-          ),
-          shiny::column(
-            2,
-            shiny::div(
-              class = "card",
-              style = "padding: 15px; background-color: #f8f9fa; border-left: 4px solid #ff9800; text-align: center;",
-              shiny::h4(n_family, style = "margin: 0; color: #ff9800;"),
-              shiny::p(i18n()$t("Same Family"), style = "margin: 5px 0 0 0; color: #6c757d; font-size: 12px;")
-            )
-          ),
-          shiny::column(
-            2,
-            shiny::div(
-              class = "card",
-              style = "padding: 15px; background-color: #f8f9fa; border-left: 4px solid #dc3545; text-align: center;",
-              shiny::h4(n_diff, style = "margin: 0; color: #dc3545;"),
-              shiny::p(i18n()$t("Diff. Family"), style = "margin: 5px 0 0 0; color: #6c757d; font-size: 12px;")
-            )
-          )
-        ),
-
-        shiny::hr()
-      )
+      shiny::req(review())
+      .link_review_cards(review(), i18n())
     })
 
-    # Filter controls
+    # ---- Filters and bulk actions ---------------------------------------------
     output$filter_controls <- shiny::renderUI({
-      shiny::req(validated_data())
-
+      shiny::req(review_built() > 0)
+      rv <- shiny::isolate(review())
       ns <- session$ns
+      tr <- i18n()
+
+      plots <- sort(unique(stats::na.omit(rv$plot_name)))
 
       shiny::div(
         style = "margin-bottom: 20px;",
-        shiny::h5(i18n()$t("Filter Links")),
+        shiny::h5(tr$t("Filter Trees")),
         shiny::fluidRow(
           shiny::column(
             4,
             shiny::selectInput(
-              ns("filter_match"),
-              i18n()$t("Taxonomic Match"),
-              choices = c(
-                setNames("all", i18n()$t("All")),
-                setNames("exact", i18n()$t("Exact Match")),
-                setNames("same_genus", i18n()$t("Same Genus")),
-                setNames("same_family", i18n()$t("Same Family")),
-                setNames("different_family", i18n()$t("Different Family"))
+              ns("show_trees"), tr$t("Show trees"),
+              choices = stats::setNames(
+                c("all", "with_new", "with_issues", "id_changes", "with_removals", "not_found"),
+                c(tr$t("All"), tr$t("With new links"), tr$t("With issues"),
+                  tr$t("Whose identification changes"), tr$t("With links to remove"),
+                  tr$t("With specimens not found"))
               ),
               selected = "all"
             )
           ),
           shiny::column(
             4,
-            shiny::selectInput(
-              ns("filter_priority"),
-              i18n()$t("Priority"),
-              choices = c(
-                setNames("all", i18n()$t("All")),
-                setNames("auto_approve", i18n()$t("Auto-approve")),
-                setNames("review_recommended", i18n()$t("Review Recommended")),
-                setNames("review_required", i18n()$t("Review Required"))
-              ),
-              selected = "all"
+            shiny::selectizeInput(
+              ns("filter_plots"), tr$t("Plots"), choices = plots, multiple = TRUE,
+              options = list(placeholder = tr$t("All plots"))
             )
           ),
           shiny::column(
-            6,
+            4,
             shiny::div(
               style = "margin-top: 25px;",
-              shiny::actionButton(
-                ns("select_all"),
-                i18n()$t("Select All"),
-                class = "btn-secondary btn-sm"
-              ),
-              shiny::actionButton(
-                ns("deselect_all"),
-                i18n()$t("Deselect All"),
-                class = "btn-secondary btn-sm",
-                style = "margin-left: 5px;"
-              ),
-              shiny::actionButton(
-                ns("reject_different_family"),
-                i18n()$t("Reject Different Family"),
-                class = "btn-warning btn-sm",
-                style = "margin-left: 10px;"
-              ),
-              shiny::actionButton(
-                ns("confirm_selection"),
-                i18n()$t("Confirm Selection"),
-                class = "btn-primary",
-                style = "margin-left: 10px;"
+              shiny::checkboxInput(
+                ns("hide_unchanged"),
+                tr$t("Hide stored links with nothing to review"),
+                value = FALSE
               )
             )
           )
+        ),
+        shiny::div(
+          shiny::p(
+            tr$t("These buttons apply to the links shown. Stored links are removed one by one, by unticking them."),
+            style = "color: #6c757d; font-size: 12px; margin-bottom: 5px;"
+          ),
+          shiny::actionButton(ns("tick_new"), tr$t("Create new links shown"),
+                              class = "btn-success btn-sm link-review-bulk"),
+          shiny::actionButton(ns("untick_new"), tr$t("Skip new links shown"),
+                              class = "btn-secondary btn-sm link-review-bulk", style = "margin-left: 5px;"),
+          shiny::actionButton(ns("keep_stored"), tr$t("Keep stored links shown"),
+                              class = "btn-secondary btn-sm link-review-bulk", style = "margin-left: 5px;"),
+          shiny::actionButton(ns("confirm_selection"), tr$t("Confirm Selection"),
+                              class = "btn-primary", style = "margin-left: 15px;")
         )
       )
     })
 
-    # Select all links
-    shiny::observeEvent(input$select_all, {
-      shiny::req(validated_data())
+    bulk_set <- function(sources, value, message_key) {
+      shiny::req(review())
+      rv <- review()
+      rows <- intersect(visible_rows(), which(rv$source %in% sources))
+      rv$keep[rows] <- value
+      set_review(rv)
+      shiny::showNotification(sprintf(i18n()$t(message_key), length(rows)),
+                              type = "message", duration = 3)
+    }
 
-      validated <- validated_data()
-      for (i in seq_len(nrow(validated))) {
-        row_id <- paste0("row_", i)
-        user_decisions[[paste0(row_id, "_decision")]] <- "accept"
-      }
-      decisions_changed(decisions_changed() + 1)
+    shiny::observeEvent(input$tick_new, bulk_set("new", TRUE, "%d new links will be created."))
+    shiny::observeEvent(input$untick_new, bulk_set("new", FALSE, "%d new links skipped."))
+    shiny::observeEvent(input$keep_stored, bulk_set(c("db", "both"), TRUE, "%d stored links kept."))
 
-      shiny::showNotification(
-        i18n()$t("All links selected."),
-        type = "message",
-        duration = 3
-      )
-    })
-
-    # Deselect all links
-    shiny::observeEvent(input$deselect_all, {
-      shiny::req(validated_data())
-
-      validated <- validated_data()
-      for (i in seq_len(nrow(validated))) {
-        row_id <- paste0("row_", i)
-        user_decisions[[paste0(row_id, "_decision")]] <- "reject"
-      }
-      decisions_changed(decisions_changed() + 1)
-
-      shiny::showNotification(
-        i18n()$t("All links deselected."),
-        type = "message",
-        duration = 3
-      )
-    })
-
-    # Reject links with different family
-    shiny::observeEvent(input$reject_different_family, {
-      shiny::req(validated_data())
-
-      validated <- validated_data()
-      n_rejected <- 0
-      for (i in seq_len(nrow(validated))) {
-        if (!is.na(validated$taxonomic_match[i]) && validated$taxonomic_match[i] == "different_family") {
-          row_id <- paste0("row_", i)
-          user_decisions[[paste0(row_id, "_decision")]] <- "reject"
-          n_rejected <- n_rejected + 1
-        }
-      }
-      decisions_changed(decisions_changed() + 1)
-
-      shiny::showNotification(
-        sprintf(i18n()$t("%d links with different family rejected."), n_rejected),
-        type = "message",
-        duration = 3
-      )
-    })
-
-    # Toggle individual row selection
     shiny::observeEvent(input$toggle_row, {
-      shiny::req(validated_data(), input$toggle_row)
-
-      row_idx <- input$toggle_row
-      row_id <- paste0("row_", row_idx)
-
-      current_decision <- user_decisions[[paste0(row_id, "_decision")]]
-      if (is.null(current_decision) || current_decision == "accept") {
-        user_decisions[[paste0(row_id, "_decision")]] <- "reject"
-      } else {
-        user_decisions[[paste0(row_id, "_decision")]] <- "accept"
-      }
-      decisions_changed(decisions_changed() + 1)
+      shiny::req(review())
+      rv <- review()
+      i <- match(input$toggle_row, rv$row_key)
+      if (is.na(i) || rv$source[i] == "not_found") return()
+      rv$keep[i] <- !isTRUE(rv$keep[i])
+      set_review(rv)
     })
 
-    # Confirm selection
+    # ---- Confirmation -------------------------------------------------------
     shiny::observeEvent(input$confirm_selection, {
-      shiny::req(validated_data())
+      shiny::req(review())
+      plan <- .link_review_plan(review())
 
-      validated <- validated_data()
-
-      # Collect user decisions
-      accepted_rows <- c()
-      for (i in seq_len(nrow(validated))) {
-        row_id <- paste0("row_", i)
-        decision <- user_decisions[[paste0(row_id, "_decision")]]
-        if (!is.null(decision) && decision == "accept") {
-          accepted_rows <- c(accepted_rows, i)
-        }
-      }
-
-      if (length(accepted_rows) == 0) {
+      if (plan$n_errors > 0) {
         shiny::showNotification(
-          i18n()$t("No links selected. Please approve at least one link."),
-          type = "warning",
-          duration = 5
+          sprintf(i18n()$t("%d links are in error (a specimen can be the type of one tree only). Untick the wrong ones before confirming."),
+                  plan$n_errors),
+          type = "error", duration = 10
         )
         return()
       }
 
-      # Store accepted links separately; do NOT replace validated_data() here
-      # (mutating validated_data causes the table to re-render with new sequential
-      #  indices that no longer match the existing user_decisions keys, making
-      #  previously accepted rows appear rejected)
-      validated_links <- validated[accepted_rows, ]
-      final_validated_links(validated_links)
+      if (nrow(plan$create) == 0 && nrow(plan$remove) == 0) {
+        shiny::showNotification(
+          i18n()$t("Nothing to change: no link to create or remove."),
+          type = "warning", duration = 5
+        )
+        return()
+      }
+
+      final_plan(plan)
       validation_complete(TRUE)
 
       shiny::showNotification(
-        sprintf(i18n()$t("%d links confirmed and ready to create."), nrow(validated_links)),
-        type = "message",
-        duration = 5
+        sprintf(i18n()$t("Confirmed: %d links to create, %d to remove, %d trees change identification."),
+                nrow(plan$create), nrow(plan$remove), nrow(plan$id_changes)),
+        type = "message", duration = 6
       )
     })
 
-    # Review table
+    # ---- Table --------------------------------------------------------------
     output$review_table_ui <- shiny::renderUI({
-      shiny::req(validated_data())
-
+      shiny::req(review_built() > 0)
       shiny::tagList(
-        shiny::h4(i18n()$t("Review Links"), style = "margin-top: 30px; margin-bottom: 15px;"),
+        shiny::h4(i18n()$t("Links by tree"), style = "margin-top: 20px; margin-bottom: 15px;"),
         DT::dataTableOutput(session$ns("review_table"))
       )
     })
 
+    display_data <- function() {
+      rv <- review()
+      .link_review_display(rv[visible_rows(), , drop = FALSE],
+                           session$ns("toggle_row"), i18n())
+    }
+
     output$review_table <- DT::renderDataTable({
-      shiny::req(validated_data())
+      shiny::req(review_built() > 0)
+      input$show_trees
+      input$filter_plots
+      input$hide_unchanged
 
-      # Read decisions via isolate so changes to individual decisions do NOT
-      # trigger a full table re-render (which would reset sort order).
-      # The replaceData observer below handles incremental updates.
-      current_decisions <- shiny::isolate(shiny::reactiveValuesToList(user_decisions))
-
-      display_data <- .build_display_data(
-        validated_data(), current_decisions,
-        input$filter_match, input$filter_priority, i18n()
-      )
-
-      if (is.null(display_data) || nrow(display_data) == 0) {
-        return(DT::datatable(data.frame(Message = "No data to display")))
-      }
-
-      DT::datatable(
-        display_data,
-        options = list(
-          pageLength = 10,
-          scrollX = TRUE,
-          dom = 'frtip',
-          columnDefs = list(
-            list(width = '90px', targets = 0),   # action button
-            list(width = '100px', targets = 1),  # selection_status
-            list(width = '80px', targets = 2),   # id_n
-            list(width = '100px', targets = c(3, 4)),  # tag, plot_name
-            list(width = '100px', targets = c(7, 8, 9, 10, 11, 12)),  # taxonomy columns
-            list(width = '200px', targets = 13)  # difference_indicator
-          )
-        ),
-        rownames = FALSE,
-        escape = FALSE,
-        class = 'cell-border stripe compact hover',
-        selection = 'none'
-      ) %>%
-        DT::formatStyle(
-          i18n()$t("Status"),
-          backgroundColor = DT::styleEqual(
-            c("\u2713 Selected", "\u2717 Rejected"),
-            c("#d4edda", "#f8d7da")
-          ),
-          fontWeight = "bold",
-          color = DT::styleEqual(
-            c("\u2713 Selected", "\u2717 Rejected"),
-            c("#155724", "#721c24")
-          )
-        ) %>%
-        DT::formatStyle(
-          c(i18n()$t("Ind. Family"), i18n()$t("Spec. Family")),
-          fontWeight = "bold"
-        ) %>%
-        DT::formatStyle(
-          i18n()$t("Match Type"),
-          backgroundColor = DT::styleEqual(
-            c("exact", "same_genus", "same_family", "different_family"),
-            c("#d4edda", "#fff3cd", "#ffeaa7", "#f8d7da")
-          )
-        ) %>%
-        DT::formatStyle(
-          i18n()$t("Validation"),
-          backgroundColor = DT::styleEqual(
-            c("auto_approve", "review_recommended", "review_required"),
-            c("#d4edda", "#fff3cd", "#f8d7da")
-          )
-        )
+      data <- shiny::isolate(display_data())
+      .link_review_datatable(data, i18n())
     })
 
-    # When a decision is toggled (accept/reject), update only the table data
-    # via replaceData so the current sort order and page are preserved.
     shiny::observeEvent(decisions_changed(), {
-      shiny::req(validated_data())
-
-      current_decisions <- shiny::reactiveValuesToList(user_decisions)
-
-      display_data <- .build_display_data(
-        validated_data(), current_decisions,
-        input$filter_match, input$filter_priority, i18n()
-      )
-
-      if (!is.null(display_data) && nrow(display_data) > 0) {
-        DT::replaceData(proxy, display_data, rownames = FALSE, resetPaging = FALSE)
-      }
+      shiny::req(review())
+      DT::replaceData(proxy, display_data(), rownames = FALSE, resetPaging = FALSE)
     }, ignoreInit = TRUE)
 
-    # Return validated links and status
     return(list(
-      validated_links = final_validated_links,
+      validated_links = final_plan,
       is_complete = validation_complete
     ))
   })
 }
 
 
-#' Enrich with Taxonomy (Internal Helper)
+# =============================================================================
+# Display helpers
+# =============================================================================
+
+#' Rows of a Link Review Shown by the Filters (Internal Helper)
 #'
-#' Queries taxa database to get taxonomic names for individuals and specimens.
-#' Uses add_taxa_table_taxa() which handles its own database connection.
+#' Filters select whole trees, so that the links of a tree are always seen
+#' together; only `hide_unchanged` drops single rows.
 #'
-#' @param links_found Data frame with individual_idtax_n and specimen_idtax_n
-#' @param con_taxa Taxa database connection pool (not used, kept for compatibility)
+#' @param review Assessed review tibble
+#' @param show_trees `"all"`, `"with_new"`, `"with_issues"`, `"id_changes"`,
+#'   `"with_removals"` or `"not_found"`; `NULL` means all.
+#' @param plots Plot names to keep; empty or `NULL` keeps all.
+#' @param hide_unchanged Logical. Drop stored links that are kept and raise no
+#'   issue.
 #'
-#' @return Data frame enriched with taxonomic names
+#' @return Integer row positions, in table order
 #' @keywords internal
-.enrich_with_taxonomy <- function(links_found, con_taxa) {
+.review_visible_rows <- function(review, show_trees = "all", plots = NULL,
+                                 hide_unchanged = FALSE) {
+  if (is.null(review) || nrow(review) == 0) return(integer(0))
 
-  # Note: con_taxa parameter is kept for API compatibility but not used
-  # add_taxa_table_taxa() creates its own connection
+  kept <- review$keep %in% TRUE
+  stored <- review$source %in% c("db", "both")
 
-  # Get unique idtax_n values
-  all_idtax <- unique(c(links_found$individual_idtax_n, links_found$specimen_idtax_n))
-  all_idtax <- all_idtax[!is.na(all_idtax)]
+  hit <- switch(
+    if (is.null(show_trees)) "all" else show_trees,
+    with_new = review$source == "new",
+    with_issues = review$severity %in% c("error", "warning"),
+    id_changes = review$id_changes %in% TRUE,
+    with_removals = stored & !kept,
+    not_found = review$source == "not_found",
+    rep(TRUE, nrow(review))
+  )
+  keep_row <- review$id_n %in% unique(review$id_n[hit])
 
-  # Ensure idtax values are integers
-  all_idtax <- as.integer(all_idtax)
-  all_idtax <- all_idtax[!is.na(all_idtax)]  # Remove any NAs created by coercion
-
-  if (length(all_idtax) == 0) {
-    cli::cli_alert_warning("No valid taxonomy IDs found")
-    # No taxonomy IDs to enrich - return as is
-    links_found$individual_genus <- NA_character_
-    links_found$individual_species <- NA_character_
-    links_found$individual_family <- NA_character_
-    links_found$individual_taxon <- NA_character_
-    links_found$specimen_genus <- NA_character_
-    links_found$specimen_species <- NA_character_
-    links_found$specimen_family <- NA_character_
-    links_found$specimen_taxon <- NA_character_
-    return(links_found)
+  if (length(plots) > 0) {
+    keep_row <- keep_row & review$plot_name %in% plots
+  }
+  if (isTRUE(hide_unchanged)) {
+    keep_row <- keep_row & !(stored & kept & review$severity == "ok")
   }
 
-  # Query taxa info using the add_taxa_table_taxa function
-  # This function queries taxa DB and returns taxonomy info
-  cli::cli_alert_info("Querying taxonomy for {length(all_idtax)} unique taxa IDs")
-  cli::cli_alert_info("Taxa IDs: {paste(head(all_idtax, 10), collapse=', ')}...")
-
-  taxa_info <- tryCatch({
-    # Use the existing function that handles taxa database queries
-    cli::cli_alert_info("Calling add_taxa_table_taxa()...")
-    result <- add_taxa_table_taxa(ids = all_idtax)
-
-    cli::cli_alert_info("Got result, checking type: {paste(class(result), collapse=', ')}")
-
-    # Check if result needs to be collected
-    if (inherits(result, "tbl_dbi") || inherits(result, "tbl_lazy") || inherits(result, "tbl_Pool")) {
-      cli::cli_alert_info("Result is lazy query, collecting...")
-      result <- dplyr::collect(result)
-      cli::cli_alert_info("After collect, result type: {paste(class(result), collapse=', ')}")
-    }
-
-    # Check if result is valid
-    if (is.null(result)) {
-      cli::cli_alert_warning("Result is NULL after collection")
-      return(NULL)
-    }
-
-    # Check if result is a data frame
-    if (!is.data.frame(result)) {
-      cli::cli_alert_warning("Result is not a data frame, type: {paste(class(result), collapse=', ')}")
-      cli::cli_alert_warning("Result structure:")
-      print(utils::str(result))
-      return(NULL)
-    }
-
-    # Get row count safely
-    row_count <- tryCatch(nrow(result), error = function(e) {
-      cli::cli_alert_warning("Error getting nrow: {e$message}")
-      return(NA)
-    })
-
-    cli::cli_alert_info("Result collected, {row_count} rows, {ncol(result)} columns")
-
-    # Validate row count
-    if (is.na(row_count) || row_count == 0) {
-      cli::cli_alert_warning("Result has no rows (row_count={row_count})")
-      cli::cli_alert_warning("Result columns: {paste(colnames(result), collapse=', ')}")
-      return(NULL)
-    }
-
-    result
-  }, error = function(e) {
-    cli::cli_alert_danger("Error querying taxonomy: {conditionMessage(e)}")
-    cli::cli_alert_danger("Error class: {paste(class(e), collapse=', ')}")
-    cli::cli_alert_danger("Full traceback:")
-    print(traceback())
-    stop("Failed to query taxonomic information: ", conditionMessage(e))
-  })
-
-  if (is.null(taxa_info)) {
-    cli::cli_alert_warning("Taxonomy query returned NULL")
-    # Return with NA values
-    links_found$individual_genus <- NA_character_
-    links_found$individual_species <- NA_character_
-    links_found$individual_family <- NA_character_
-    links_found$individual_taxon <- NA_character_
-    links_found$specimen_genus <- NA_character_
-    links_found$specimen_species <- NA_character_
-    links_found$specimen_family <- NA_character_
-    links_found$specimen_taxon <- NA_character_
-    return(links_found)
-  }
-
-  cli::cli_alert_success("Retrieved taxonomy for {nrow(taxa_info)} taxa")
-
-  # Construct full taxonomic name from components
-  # Pattern: genus + species + (rank01 + nam01) + (rank02 + nam02)
-  cli::cli_alert_info("Constructing full taxonomic names...")
-  taxa_info <- taxa_info %>%
-    dplyr::mutate(
-      full_name_no_auth = dplyr::case_when(
-        # Infraspecific level with tax_nam01
-        !is.na(.data$tax_esp) & !is.na(.data$tax_nam01) & .data$tax_nam01 != "" ~
-          paste(.data$tax_gen, .data$tax_esp, .data$tax_rank01, .data$tax_nam01),
-        # Species level
-        !is.na(.data$tax_esp) & .data$tax_esp != "" ~
-          paste(.data$tax_gen, .data$tax_esp),
-        # Genus level only
-        !is.na(.data$tax_gen) & .data$tax_gen != "" ~
-          .data$tax_gen,
-        # Fallback
-        TRUE ~ NA_character_
-      )
-    )
-
-  cli::cli_alert_info("Full names constructed for {sum(!is.na(taxa_info$full_name_no_auth))} taxa")
-
-  # Create individual taxonomy lookup
-  cli::cli_alert_info("Creating individual taxonomy lookup...")
-  taxa_individual <- taxa_info %>%
-    dplyr::select("idtax_n", "tax_gen", "tax_esp", "tax_fam", "full_name_no_auth") %>%
-    dplyr::rename(
-      individual_genus = "tax_gen",
-      individual_species = "tax_esp",
-      individual_family = "tax_fam",
-      individual_taxon = "full_name_no_auth"
-    )
-
-  cli::cli_alert_info("Individual lookup: {nrow(taxa_individual)} rows")
-
-  # Create specimen taxonomy lookup
-  cli::cli_alert_info("Creating specimen taxonomy lookup...")
-  taxa_specimen <- taxa_info %>%
-    dplyr::select("idtax_n", "tax_gen", "tax_esp", "tax_fam", "full_name_no_auth") %>%
-    dplyr::rename(
-      specimen_genus = "tax_gen",
-      specimen_species = "tax_esp",
-      specimen_family = "tax_fam",
-      specimen_taxon = "full_name_no_auth"
-    )
-
-  cli::cli_alert_info("Specimen lookup: {nrow(taxa_specimen)} rows")
-
-  # Join with links for individual taxonomy
-  cli::cli_alert_info("Joining individual taxonomy ({nrow(links_found)} links)...")
-  links_enriched <- tryCatch({
-    links_found %>%
-      dplyr::left_join(
-        taxa_individual,
-        by = c("individual_idtax_n" = "idtax_n")
-      )
-  }, error = function(e) {
-    cli::cli_alert_danger("Error in individual join: {conditionMessage(e)}")
-    stop(e)
-  })
-
-  cli::cli_alert_success("Individual join complete: {nrow(links_enriched)} rows")
-
-  # Join with links for specimen taxonomy
-  cli::cli_alert_info("Joining specimen taxonomy...")
-  links_enriched <- tryCatch({
-    links_enriched %>%
-      dplyr::left_join(
-        taxa_specimen,
-        by = c("specimen_idtax_n" = "idtax_n")
-      )
-  }, error = function(e) {
-    cli::cli_alert_danger("Error in specimen join: {conditionMessage(e)}")
-    stop(e)
-  })
-
-  cli::cli_alert_success("Specimen join complete: {nrow(links_enriched)} rows")
-  cli::cli_alert_success("Enrichment complete with {ncol(links_enriched)} columns")
-
-  return(links_enriched)
+  which(keep_row)
 }
 
 
-#' Validate Taxonomic Matches (Internal Helper)
+#' Issue Text of Each Review Row (Internal Helper)
 #'
-#' Compares individual and specimen taxonomy and assigns validation status.
-#' Creates detailed difference indicators with priority on family-level differences.
-#'
-#' @param links_with_taxonomy Data frame with taxonomic information
-#'
-#' @return Data frame with taxonomic_match, validation_status, and difference_indicator columns
+#' @param review Assessed review tibble
+#' @param tr Translator with a `t()` method
+#' @return Character vector, empty strings when there is no issue
 #' @keywords internal
-.validate_taxonomic_matches <- function(links_with_taxonomy) {
+.link_review_issues <- function(review, tr) {
+  kept <- review$keep %in% TRUE
+  linked <- !is.na(review$id_specimen)
 
-  tryCatch({
-    cli::cli_alert_info("  Checking for duplicate type_individual links...")
+  parts <- list(
+    ifelse(review$type_conflict & kept,
+           tr$t("Specimen is the type of several trees: keep only one"), NA),
+    ifelse(review$type_conflict & !kept,
+           tr$t("Specimen is the type of another tree"), NA),
+    ifelse(review$two_types, tr$t("Linked to this specimen under two types"), NA),
+    ifelse(review$specimens_disagree & kept & linked,
+           paste0(tr$t("Specimens of this tree disagree:"), " ", review$disagreeing_genera), NA),
+    ifelse(review$taxonomic_match %in% "different_family",
+           tr$t("Family differs from the field identification"), NA),
+    ifelse(review$taxonomic_match %in% "same_family",
+           tr$t("Genus differs from the field identification"), NA),
+    ifelse(review$taxonomic_match %in% "same_genus",
+           tr$t("Species differs from the field identification"), NA),
+    ifelse(review$source == "not_found",
+           dplyr::coalesce(review$match_note, tr$t("Specimen not found in the database")), NA),
+    ifelse(!(if ("group_in_batch" %in% names(review)) review$group_in_batch else review$in_batch),
+           tr$t("Tree outside the selection"), NA)
+  )
 
-    # Step 0: Check for duplicate type_individual links per specimen
-    # A specimen can only be collected from ONE tree
-    duplicate_type_specimens <- links_with_taxonomy %>%
-      dplyr::filter(link_type == "type_individual") %>%
-      dplyr::group_by(id_specimen) %>%
-      dplyr::summarise(n_type_links = dplyr::n(), .groups = "drop") %>%
-      dplyr::filter(n_type_links > 1) %>%
-      dplyr::pull(id_specimen)
+  apply(do.call(cbind, parts), 1, function(x) paste(stats::na.omit(x), collapse = "; "))
+}
 
-    if (length(duplicate_type_specimens) > 0) {
-      cli::cli_alert_warning("Found {length(duplicate_type_specimens)} specimens with duplicate type_individual links!")
-      cli::cli_alert_warning("Specimen IDs: {paste(duplicate_type_specimens, collapse=', ')}")
-    }
 
-    # Add duplicate flag
-    links_step0 <- links_with_taxonomy %>%
-      dplyr::mutate(
-        has_duplicate_type = id_specimen %in% duplicate_type_specimens & link_type == "type_individual"
+#' Display Table of a Link Review (Internal Helper)
+#'
+#' @param review Assessed review rows to show
+#' @param toggle_input Namespaced input id the tick boxes report to
+#' @param tr Translator with a `t()` method
+#' @return Data frame ready for `.link_review_datatable()`
+#' @keywords internal
+.link_review_display <- function(review, toggle_input, tr) {
+  esc <- function(x) {
+    x <- dplyr::coalesce(as.character(x), "")
+    x <- gsub("&", "&amp;", x, fixed = TRUE)
+    x <- gsub("<", "&lt;", x, fixed = TRUE)
+    x <- gsub(">", "&gt;", x, fixed = TRUE)
+    gsub("\"", "&quot;", x, fixed = TRUE)
+  }
+  kept <- review$keep %in% TRUE
+  stored <- review$source %in% c("db", "both")
+
+  if (nrow(review) == 0) {
+    return(data.frame(.group = character(), .severity = character(),
+                      stringsAsFactors = FALSE))
+  }
+
+  tick <- ifelse(
+    review$source == "not_found", "",
+    sprintf(
+      '<input type="checkbox" %s onclick="Shiny.setInputValue(\'%s\', \'%s\', {priority: \'event\'})">',
+      ifelse(kept, "checked", ""), toggle_input, review$row_key
+    )
+  )
+
+  change <- dplyr::case_when(
+    review$source == "not_found" ~ "",
+    review$source == "new" & kept ~ tr$t("Create"),
+    review$source == "new" ~ tr$t("Skip"),
+    stored & kept ~ tr$t("Keep"),
+    TRUE ~ tr$t("Remove")
+  )
+
+  source_label <- dplyr::case_when(
+    review$source == "new" ~ tr$t("New"),
+    review$source == "both" ~ tr$t("In DB + herbarium column"),
+    review$source == "db" ~ tr$t("In DB"),
+    TRUE ~ tr$t("Not found")
+  )
+
+  match_label <- dplyr::case_when(
+    review$taxonomic_match %in% "exact" ~ tr$t("Exact"),
+    review$taxonomic_match %in% "same_genus" ~ tr$t("Same genus"),
+    review$taxonomic_match %in% "same_family" ~ tr$t("Same family"),
+    review$taxonomic_match %in% "different_family" ~ tr$t("Different family"),
+    review$taxonomic_match %in% "unknown" ~ "?",
+    TRUE ~ ""
+  )
+
+  col <- function(name, default = NA) {
+    if (name %in% names(review)) review[[name]] else rep(default, nrow(review))
+  }
+  dot <- " \u00b7 "
+
+  # The row a link is on, when it is another row of the tree
+  primary_id <- dplyr::coalesce(as.integer(col("primary_id_n")), review$id_n)
+  other_row <- review$id_n != primary_id
+  source_label <- ifelse(
+    other_row,
+    paste0(source_label, dot, tr$t("on"), " ", dplyr::coalesce(review$plot_name, "?"),
+           " ", tr$t("tag"), " ", dplyr::coalesce(as.character(review$tag), "?")),
+    source_label
+  )
+
+  # Field identification, with when it was last changed
+  field_from_other <- dplyr::coalesce(as.integer(col("idtax_group_from")), review$id_n) != primary_id
+  modif_date <- col("field_modif_date", as.Date(NA))
+  modif_note <- ifelse(
+    !is.na(modif_date),
+    paste0(
+      tr$t("changed"), " ", format(modif_date, "%Y-%m-%d"),
+      ifelse(is.na(col("field_modif_by")), "", paste0(" ", tr$t("by"), " ", col("field_modif_by"))),
+      ifelse(is.na(col("field_before_name")), "",
+             paste0(", ", tr$t("before"), ": ", col("field_before_name")))
+    ),
+    paste0(
+      tr$t("no recorded change"),
+      ifelse(is.na(col("field_first_census")), "",
+             paste0(", ", tr$t("1st census"), " ", col("field_first_census")))
+    )
+  )
+  field_part <- paste0(
+    tr$t("field"), ": ", dplyr::coalesce(review$ind_name, "?"), " (", modif_note,
+    ifelse(field_from_other,
+           paste0(", ", tr$t("from"), " ", dplyr::coalesce(col("field_plot"), "?"), " ",
+                  tr$t("tag"), " ", dplyr::coalesce(as.character(col("field_tag")), "?")),
+           ""),
+    ")"
+  )
+
+  # Identification the tree takes, with the determination it rests on
+  describe <- function(name, from_specimen, det) {
+    paste0(
+      dplyr::coalesce(name, "?"),
+      ifelse(from_specimen,
+             ifelse(is.na(det), paste0(" (", tr$t("specimen"), ")"),
+                    paste0(" (", tr$t("det."), " ", det, ")")),
+             paste0(" (= ", tr$t("field"), ")"))
+    )
+  }
+  now_part <- describe(review$id_now_name, col("id_now_from_specimen", FALSE) %in% TRUE,
+                       col("id_now_det"))
+  after_part <- describe(review$id_after_name, col("id_after_from_specimen", FALSE) %in% TRUE,
+                         col("id_after_det"))
+  id_part <- ifelse(review$id_changes,
+                    paste0(tr$t("ID"), ": ", now_part, " \u2192 ", after_part, " \u26a0"),
+                    paste0(tr$t("ID"), ": ", now_part))
+
+  in_scope <- col("group_in_batch", NA)
+  in_scope <- ifelse(is.na(in_scope), review$in_batch, in_scope)
+  group <- paste0(
+    dplyr::coalesce(col("primary_plot"), review$plot_name, "?"), dot, tr$t("tag"), " ",
+    dplyr::coalesce(as.character(col("primary_tag")), as.character(review$tag), "?"), dot,
+    field_part, dot, id_part,
+    ifelse(in_scope, "", paste0(dot, tr$t("outside the selection")))
+  )
+
+  from <- ifelse(
+    is.na(review$original_value), "",
+    paste0(esc(review$original_value), " <small>(",
+           ifelse(review$source_column %in% "herbarium_nbe_type", "type", "char"),
+           ")</small>")
+  )
+
+  out <- data.frame(
+    .order = seq_len(nrow(review)),
+    .group = esc(group),
+    .severity = review$severity,
+    tick = tick,
+    change = change,
+    source = source_label,
+    link_type = sub("_individual$", "", review$link_type),
+    specimen = esc(review$spec_label),
+    specimen_taxon = esc(review$spec_name),
+    match = match_label,
+    det_year = ifelse(is.na(review$det_date), "", format(review$det_date, "%Y")),
+    issues = esc(.link_review_issues(review, tr)),
+    from = from,
+    stringsAsFactors = FALSE
+  )
+
+  names(out)[4:13] <- c(
+    "\u2713", tr$t("Change"), tr$t("Source"), tr$t("Link type"), tr$t("Specimen"),
+    tr$t("Specimen taxon"), tr$t("Match"), tr$t("Det."), tr$t("Issues"),
+    tr$t("Herbarium column")
+  )
+  out
+}
+
+
+#' DT Widget for a Link Review (Internal Helper)
+#'
+#' Rows are grouped by tree with the RowGroup extension; the group, order and
+#' severity columns are hidden, severity colouring whole rows.
+#'
+#' @param data Data frame from `.link_review_display()`
+#' @param tr Translator with a `t()` method
+#' @keywords internal
+.link_review_datatable <- function(data, tr) {
+  if (nrow(data) == 0) {
+    return(DT::datatable(data.frame(Message = tr$t("No link to show with these filters")),
+                         rownames = FALSE, options = list(dom = "t")))
+  }
+
+  change_col <- tr$t("Change")
+
+  DT::datatable(
+    data,
+    rownames = FALSE,
+    escape = FALSE,
+    selection = "none",
+    extensions = "RowGroup",
+    callback = .link_review_keep_scroll_js(),
+    class = "compact hover",
+    options = list(
+      pageLength = 50,
+      lengthMenu = c(25, 50, 100, 250),
+      scrollX = TRUE,
+      dom = "lfrtip",
+      rowGroup = list(dataSrc = 1),
+      ordering = FALSE,
+      columnDefs = list(
+        list(visible = FALSE, targets = 0:2),
+        list(width = "30px", targets = 3),
+        list(className = "dt-center", targets = 3)
       )
-
-    cli::cli_alert_info("  Checking family matches...")
-
-    # Step 1: Check family match
-    links_step1 <- links_step0 %>%
-      dplyr::mutate(
-        family_match = dplyr::case_when(
-          is.na(individual_family) | is.na(specimen_family) ~ NA_character_,
-          individual_family == specimen_family ~ "match",
-          TRUE ~ "differ"
-        )
+    )
+  ) %>%
+    DT::formatStyle(
+      ".severity", target = "row",
+      backgroundColor = DT::styleEqual(
+        c("error", "warning", "info"),
+        c("#f8d7da", "#fff3cd", "#f1f3f5")
       )
-
-    cli::cli_alert_info("  Checking genus matches...")
-
-    # Step 2: Check genus match
-    links_step2 <- links_step1 %>%
-      dplyr::mutate(
-        genus_match = dplyr::case_when(
-          is.na(individual_genus) | is.na(specimen_genus) ~ NA_character_,
-          individual_genus == specimen_genus ~ "match",
-          TRUE ~ "differ"
-        )
+    ) %>%
+    DT::formatStyle(
+      change_col,
+      fontWeight = "bold",
+      color = DT::styleEqual(
+        c(tr$t("Create"), tr$t("Remove"), tr$t("Skip")),
+        c("#155724", "#a71d2a", "#6c757d")
       )
+    )
+}
 
-    cli::cli_alert_info("  Checking species matches...")
 
-    # Step 3: Check species match
-    links_step3 <- links_step2 %>%
-      dplyr::mutate(
-        species_match = dplyr::case_when(
-          is.na(individual_species) | is.na(specimen_species) ~ NA_character_,
-          individual_species == specimen_species ~ "match",
-          TRUE ~ "differ"
-        )
+#' Keep the Scroll Position When the Review Table Redraws (Internal Helper)
+#'
+#' Ticking a link sends the change to the server, which recomputes the review
+#' and reloads the table data in place (`DT::replaceData()`, page kept). While
+#' DataTables rebuilds the body and its row groups the page is briefly
+#' shorter, and the browser scrolls back to the top. The position (of the page
+#' and of the table's horizontal scroll) is recorded when a tick box or a bulk
+#' button is pressed, and restored once the table is drawn again.
+#'
+#' @return A `DT::JS()` callback for `DT::datatable()`
+#' @keywords internal
+.link_review_keep_scroll_js <- function() {
+  DT::JS(
+    "var wrapper = $(table.table().container());",
+    "var scrollBody = function() { return wrapper.find('.dataTables_scrollBody'); };",
+    "var save = function() {",
+    "  window.__linkReviewScroll = {y: window.pageYOffset, x: scrollBody().scrollLeft()};",
+    "};",
+    "wrapper.on('mousedown keydown', 'input[type=checkbox]', save);",
+    "$(document).off('mousedown.linkReview keydown.linkReview')",
+    "  .on('mousedown.linkReview keydown.linkReview', '.link-review-bulk', save);",
+    "table.on('draw.dt', function() {",
+    "  var s = window.__linkReviewScroll;",
+    "  if (!s) return;",
+    "  var restore = function() { window.scrollTo(0, s.y); scrollBody().scrollLeft(s.x); };",
+    "  restore();",
+    "  setTimeout(function() { restore(); window.__linkReviewScroll = null; }, 50);",
+    "});"
+  )
+}
+
+
+#' Summary Cards of a Link Review (Internal Helper)
+#'
+#' @param review Assessed review tibble
+#' @param tr Translator with a `t()` method
+#' @keywords internal
+.link_review_cards <- function(review, tr) {
+  plan <- .link_review_plan(review)
+  kept <- review$keep %in% TRUE
+
+  card <- function(value, label, colour, width = 2) {
+    shiny::column(
+      width,
+      shiny::div(
+        class = "card",
+        style = sprintf(
+          "padding: 12px; background-color: #f8f9fa; border-left: 4px solid %s; text-align: center; margin-bottom: 10px;",
+          colour
+        ),
+        shiny::h4(value, style = sprintf("margin: 0; color: %s;", colour)),
+        shiny::p(label, style = "margin: 5px 0 0 0; color: #6c757d; font-size: 12px;")
       )
+    )
+  }
 
-    cli::cli_alert_info("  Classifying taxonomic matches...")
-
-    # Step 4: Overall classification
-    links_step4 <- links_step3 %>%
-      dplyr::mutate(
-        taxonomic_match = dplyr::case_when(
-          # Exact taxon ID match
-          !is.na(individual_idtax_n) & !is.na(specimen_idtax_n) &
-            individual_idtax_n == specimen_idtax_n ~ "exact",
-          # Genus AND species both match (even if idtax_n differs - synonyms)
-          !is.na(genus_match) & genus_match == "match" &
-            !is.na(species_match) & species_match == "match" ~ "exact",
-          # Genus matches but species differs or is unknown
-          !is.na(genus_match) & genus_match == "match" ~ "same_genus",
-          # Family matches but genus differs or is unknown
-          !is.na(family_match) & family_match == "match" ~ "same_family",
-          # Everything else (family differs or all NA)
-          TRUE ~ "different_family"
-        )
+  shiny::tagList(
+    shiny::h4(tr$t("Review"), style = "margin-top: 10px; margin-bottom: 15px;"),
+    shiny::fluidRow(
+      card(length(unique(review$id_n[review$in_batch])), tr$t("Trees"), "#007bff"),
+      card(nrow(plan$create), tr$t("Links to create"), "#28a745"),
+      card(sum(review$source %in% c("db", "both") & kept), tr$t("Stored links kept"), "#6c757d"),
+      card(nrow(plan$remove), tr$t("Links to remove"), "#a71d2a"),
+      card(nrow(plan$id_changes), tr$t("Trees changing identification"), "#fd7e14"),
+      card(plan$n_errors, tr$t("Errors to fix"), if (plan$n_errors > 0) "#dc3545" else "#6c757d")
+    ),
+    if (any(review$source == "not_found")) {
+      shiny::p(
+        sprintf(tr$t("%d references were not found among the specimens (shown in grey)."),
+                sum(review$source == "not_found")),
+        style = "color: #6c757d; font-size: 12px;"
       )
-
-    cli::cli_alert_info("  Creating difference indicators...")
-
-    # Step 5: Difference indicators
-    links_step5 <- links_step4 %>%
-      dplyr::mutate(
-        difference_indicator = dplyr::case_when(
-          # CRITICAL: Duplicate type_individual links
-          has_duplicate_type ~ paste0("🚨 ERROR: Duplicate type_individual link for specimen ID ", id_specimen),
-          # Normal taxonomy checks
-          taxonomic_match == "exact" ~ "✓ Exact match",
-          !is.na(family_match) & family_match == "differ" ~
-            paste0("⚠ FAMILY DIFFERS: ",
-                   dplyr::coalesce(individual_family, "?"), " ≠ ",
-                   dplyr::coalesce(specimen_family, "?")),
-          !is.na(genus_match) & genus_match == "differ" ~
-            paste0("⚠ Genus differs: ",
-                   dplyr::coalesce(individual_genus, "?"), " ≠ ",
-                   dplyr::coalesce(specimen_genus, "?")),
-          !is.na(species_match) & species_match == "differ" ~
-            paste0("• Species differs: ",
-                   dplyr::coalesce(individual_species, "?"), " ≠ ",
-                   dplyr::coalesce(specimen_species, "?")),
-          TRUE ~ "? Unknown"
-        )
-      )
-
-    cli::cli_alert_info("  Setting validation status...")
-
-    # Step 6: Validation status
-    links_validated <- links_step5 %>%
-      dplyr::mutate(
-        validation_status = dplyr::case_when(
-          # CRITICAL: Duplicate type links must be reviewed and rejected
-          has_duplicate_type ~ "review_required",
-          # Normal validation status
-          taxonomic_match == "exact" ~ "auto_approve",
-          taxonomic_match == "same_genus" ~ "review_recommended",
-          taxonomic_match == "same_family" ~ "review_required",
-          taxonomic_match == "different_family" ~ "review_required",
-          TRUE ~ "review_required"
-        )
-      )
-
-    cli::cli_alert_success("  All validation steps complete")
-
-    return(links_validated)
-
-  }, error = function(e) {
-    cli::cli_alert_danger("Error in .validate_taxonomic_matches: {conditionMessage(e)}")
-    cli::cli_alert_danger("Error occurred at: {deparse(sys.calls()[[sys.nframe()-1]])}")
-    stop(e)
-  })
+    },
+    shiny::hr()
+  )
 }

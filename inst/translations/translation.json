@@ -11648,6 +11648,410 @@
     {
       "en": "idtax_n will be written, but extractions use the most precise identification of the tree, stored on individual %s: they will change only if this one becomes more precise.",
       "fr": "idtax_n sera écrit, mais les extractions utilisent l'identification la plus précise de l'arbre, enregistrée sur l'individu %s : elles ne changeront que si celle-ci devient plus précise."
+    },
+    {
+      "en": "Step 5: Review Links",
+      "fr": "Étape 5 : Revoir les liens"
+    },
+    {
+      "en": "For each tree, the links proposed from the herbarium columns are shown with the links already in the database. A ticked link will exist after confirmation: untick a new link to skip it, untick a stored link to remove it.",
+      "fr": "Pour chaque arbre, les liens proposés à partir des colonnes herbier sont affichés avec les liens déjà en base. Un lien coché existera après confirmation : décochez un nouveau lien pour l'ignorer, décochez un lien enregistré pour le supprimer."
+    },
+    {
+      "en": "Build Review",
+      "fr": "Construire la revue"
+    },
+    {
+      "en": "No database connection.",
+      "fr": "Pas de connexion à la base."
+    },
+    {
+      "en": "Building review...",
+      "fr": "Construction de la revue..."
+    },
+    {
+      "en": "Reading links already in the database...",
+      "fr": "Lecture des liens déjà en base..."
+    },
+    {
+      "en": "Reading trees and specimens...",
+      "fr": "Lecture des arbres et des spécimens..."
+    },
+    {
+      "en": "Taxon names could not be read: taxonomic checks are not available.",
+      "fr": "Les noms de taxons n'ont pas pu être lus : les vérifications taxonomiques ne sont pas disponibles."
+    },
+    {
+      "en": "%d trees: %d new links proposed, %d links already in the database.",
+      "fr": "%d arbres : %d nouveaux liens proposés, %d liens déjà en base."
+    },
+    {
+      "en": "Error building the review:",
+      "fr": "Erreur lors de la construction de la revue :"
+    },
+    {
+      "en": "Filter Trees",
+      "fr": "Filtrer les arbres"
+    },
+    {
+      "en": "Show trees",
+      "fr": "Afficher les arbres"
+    },
+    {
+      "en": "With new links",
+      "fr": "Avec de nouveaux liens"
+    },
+    {
+      "en": "With issues",
+      "fr": "Avec des problèmes"
+    },
+    {
+      "en": "Whose identification changes",
+      "fr": "Dont l'identification change"
+    },
+    {
+      "en": "With links to remove",
+      "fr": "Avec des liens à supprimer"
+    },
+    {
+      "en": "With specimens not found",
+      "fr": "Avec des spécimens introuvables"
+    },
+    {
+      "en": "All plots",
+      "fr": "Toutes les parcelles"
+    },
+    {
+      "en": "Hide stored links with nothing to review",
+      "fr": "Masquer les liens enregistrés sans rien à revoir"
+    },
+    {
+      "en": "These buttons apply to the links shown. Stored links are removed one by one, by unticking them.",
+      "fr": "Ces boutons s'appliquent aux liens affichés. Les liens enregistrés se suppriment un par un, en les décochant."
+    },
+    {
+      "en": "Create new links shown",
+      "fr": "Créer les nouveaux liens affichés"
+    },
+    {
+      "en": "Skip new links shown",
+      "fr": "Ignorer les nouveaux liens affichés"
+    },
+    {
+      "en": "Keep stored links shown",
+      "fr": "Conserver les liens enregistrés affichés"
+    },
+    {
+      "en": "%d new links will be created.",
+      "fr": "%d nouveaux liens seront créés."
+    },
+    {
+      "en": "%d new links skipped.",
+      "fr": "%d nouveaux liens ignorés."
+    },
+    {
+      "en": "%d stored links kept.",
+      "fr": "%d liens enregistrés conservés."
+    },
+    {
+      "en": "%d links are in error (a specimen can be the type of one tree only). Untick the wrong ones before confirming.",
+      "fr": "%d liens sont en erreur (un spécimen ne peut être le type que d'un seul arbre). Décochez les mauvais avant de confirmer."
+    },
+    {
+      "en": "Nothing to change: no link to create or remove.",
+      "fr": "Rien à changer : aucun lien à créer ou à supprimer."
+    },
+    {
+      "en": "Confirmed: %d links to create, %d to remove, %d trees change identification.",
+      "fr": "Confirmé : %d liens à créer, %d à supprimer, %d arbres changent d'identification."
+    },
+    {
+      "en": "Links by tree",
+      "fr": "Liens par arbre"
+    },
+    {
+      "en": "Specimen is the type of several trees: keep only one",
+      "fr": "Le spécimen est le type de plusieurs arbres : n'en garder qu'un"
+    },
+    {
+      "en": "Specimen is the type of another tree",
+      "fr": "Le spécimen est le type d'un autre arbre"
+    },
+    {
+      "en": "Linked to this specimen under two types",
+      "fr": "Lié à ce spécimen sous deux types"
+    },
+    {
+      "en": "Specimens of this tree disagree:",
+      "fr": "Les spécimens de cet arbre divergent :"
+    },
+    {
+      "en": "Family differs from the field identification",
+      "fr": "Famille différente de l'identification terrain"
+    },
+    {
+      "en": "Genus differs from the field identification",
+      "fr": "Genre différent de l'identification terrain"
+    },
+    {
+      "en": "Species differs from the field identification",
+      "fr": "Espèce différente de l'identification terrain"
+    },
+    {
+      "en": "Specimen not found in the database",
+      "fr": "Spécimen introuvable dans la base"
+    },
+    {
+      "en": "Tree outside the selection",
+      "fr": "Arbre hors de la sélection"
+    },
+    {
+      "en": "Keep",
+      "fr": "Conserver"
+    },
+    {
+      "en": "In DB + herbarium column",
+      "fr": "En base + colonne herbier"
+    },
+    {
+      "en": "In DB",
+      "fr": "En base"
+    },
+    {
+      "en": "Not found",
+      "fr": "Introuvable"
+    },
+    {
+      "en": "Exact",
+      "fr": "Exact"
+    },
+    {
+      "en": "Same genus",
+      "fr": "Même genre"
+    },
+    {
+      "en": "Same family",
+      "fr": "Même famille"
+    },
+    {
+      "en": "Different family",
+      "fr": "Famille différente"
+    },
+    {
+      "en": "ID",
+      "fr": "Identification"
+    },
+    {
+      "en": "tag",
+      "fr": "tag"
+    },
+    {
+      "en": "field",
+      "fr": "terrain"
+    },
+    {
+      "en": "outside the selection",
+      "fr": "hors sélection"
+    },
+    {
+      "en": "Change",
+      "fr": "Changement"
+    },
+    {
+      "en": "Source",
+      "fr": "Source"
+    },
+    {
+      "en": "Link type",
+      "fr": "Type de lien"
+    },
+    {
+      "en": "Specimen",
+      "fr": "Spécimen"
+    },
+    {
+      "en": "Specimen taxon",
+      "fr": "Taxon du spécimen"
+    },
+    {
+      "en": "Det.",
+      "fr": "Dét."
+    },
+    {
+      "en": "Issues",
+      "fr": "Problèmes"
+    },
+    {
+      "en": "Herbarium column",
+      "fr": "Colonne herbier"
+    },
+    {
+      "en": "No link to show with these filters",
+      "fr": "Aucun lien à afficher avec ces filtres"
+    },
+    {
+      "en": "Trees",
+      "fr": "Arbres"
+    },
+    {
+      "en": "Links to create",
+      "fr": "Liens à créer"
+    },
+    {
+      "en": "Stored links kept",
+      "fr": "Liens enregistrés conservés"
+    },
+    {
+      "en": "Links to remove",
+      "fr": "Liens à supprimer"
+    },
+    {
+      "en": "Trees changing identification",
+      "fr": "Arbres changeant d'identification"
+    },
+    {
+      "en": "Errors to fix",
+      "fr": "Erreurs à corriger"
+    },
+    {
+      "en": "%d references were not found among the specimens (shown in grey).",
+      "fr": "%d références n'ont pas été trouvées parmi les spécimens (en gris)."
+    },
+    {
+      "en": "Step 6: Apply Changes",
+      "fr": "Étape 6 : Appliquer les changements"
+    },
+    {
+      "en": "Create and remove the links confirmed in the review. All changes are made together, or none if one fails.",
+      "fr": "Créer et supprimer les liens confirmés dans la revue. Tous les changements sont faits ensemble, ou aucun si l'un échoue."
+    },
+    {
+      "en": "Apply Changes",
+      "fr": "Appliquer les changements"
+    },
+    {
+      "en": "Changes to apply",
+      "fr": "Changements à appliquer"
+    },
+    {
+      "en": "Type links to create",
+      "fr": "Liens type à créer"
+    },
+    {
+      "en": "Referenced links to create",
+      "fr": "Liens de référence à créer"
+    },
+    {
+      "en": "Identification changes",
+      "fr": "Changements d'identification"
+    },
+    {
+      "en": "Checking changes...",
+      "fr": "Vérification des changements..."
+    },
+    {
+      "en": "Applying changes...",
+      "fr": "Application des changements..."
+    },
+    {
+      "en": "Dry run: %d links would be created, %d removed.",
+      "fr": "Simulation : %d liens seraient créés, %d supprimés."
+    },
+    {
+      "en": "%d links created, %d removed.",
+      "fr": "%d liens créés, %d supprimés."
+    },
+    {
+      "en": "Error applying changes:",
+      "fr": "Erreur lors de l'application des changements :"
+    },
+    {
+      "en": "Changes Not Applied",
+      "fr": "Changements non appliqués"
+    },
+    {
+      "en": "Nothing was written: the database is unchanged.",
+      "fr": "Rien n'a été écrit : la base est inchangée."
+    },
+    {
+      "en": "%d links were already in the database and are skipped.",
+      "fr": "%d liens étaient déjà en base et sont ignorés."
+    },
+    {
+      "en": "%d links would be created and %d removed.",
+      "fr": "%d liens seraient créés et %d supprimés."
+    },
+    {
+      "en": "Uncheck 'Dry run' and click 'Apply Changes' again to perform the actual operation.",
+      "fr": "Décochez « Simulation » et cliquez de nouveau sur « Appliquer les changements » pour effectuer l'opération."
+    },
+    {
+      "en": "Changes Applied",
+      "fr": "Changements appliqués"
+    },
+    {
+      "en": "%d links created and %d removed.",
+      "fr": "%d liens créés et %d supprimés."
+    },
+    {
+      "en": "Build the review again in Step 5 to see the links as they now are.",
+      "fr": "Reconstruisez la revue à l'étape 5 pour voir les liens tels qu'ils sont maintenant."
+    },
+    {
+      "en": "on",
+      "fr": "sur"
+    },
+    {
+      "en": "changed",
+      "fr": "modifiée le"
+    },
+    {
+      "en": "by",
+      "fr": "par"
+    },
+    {
+      "en": "before",
+      "fr": "avant"
+    },
+    {
+      "en": "no recorded change",
+      "fr": "aucune modification enregistrée"
+    },
+    {
+      "en": "1st census",
+      "fr": "1er census"
+    },
+    {
+      "en": "from",
+      "fr": "depuis"
+    },
+    {
+      "en": "specimen",
+      "fr": "spécimen"
+    },
+    {
+      "en": "det.",
+      "fr": "dét."
+    },
+    {
+      "en": "New selection",
+      "fr": "Nouvelle sélection"
+    },
+    {
+      "en": "Go back to Step 1 to work on other plots",
+      "fr": "Revenir à l'étape 1 pour travailler sur d'autres parcelles"
+    },
+    {
+      "en": "Start a new selection?",
+      "fr": "Commencer une nouvelle sélection ?"
+    },
+    {
+      "en": "The work done in Steps 2 to 6 will be cleared. Links already written to the database are kept.",
+      "fr": "Le travail des étapes 2 à 6 sera effacé. Les liens déjà écrits dans la base sont conservés."
+    },
+    {
+      "en": "Start over",
+      "fr": "Recommencer"
     }
   ]
 }

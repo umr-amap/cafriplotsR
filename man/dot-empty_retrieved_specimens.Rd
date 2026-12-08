@@ -8,7 +8,7 @@
 }
 \value{
 A zero-row tibble with columns `id_specimen`, `id_colnam`, `colnbr`,
-  `idtax_n`, `idtax_f` and `colnam`.
+  `suffix`, `idtax_n`, `idtax_f` and `colnam`.
 }
 \description{
 `query_specimens()` returns the raw, un-enriched (and possibly zero-column)

@@ -9,7 +9,8 @@ mod_link_executor_server(id, validated_links, con, i18n)
 \arguments{
 \item{id}{Module namespace ID}
 
-\item{validated_links}{Reactive containing validated links from Step 5}
+\item{validated_links}{Reactive containing the plan confirmed in Step 5
+(see `.link_review_plan()`)}
 
 \item{con}{Reactive database connection pool}
 
