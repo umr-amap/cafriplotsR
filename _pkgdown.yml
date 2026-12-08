@@ -453,6 +453,7 @@ reference:
       - backup_rls_tables
       - census_link_evidence
       - generate_specimen_labels
+      - generate_herbarium_labels
 
   - title: "Administration & Permissions"
     desc: "User management, database permissions, backup, and migration utilities"
