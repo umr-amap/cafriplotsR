@@ -13,8 +13,12 @@ process_openforis_census(
   pom_codes = NULL,
   light_codes = NULL,
   status_codes = NULL,
+  recruit_file = NULL,
   tree_file_pattern = "arbre*",
+  recruit_file_pattern = "recrue*",
   plot_file_pattern = "plot*",
+  format = c("auto", "remeasure", "legacy"),
+  carry_forward = TRUE,
   team_leader = NULL,
   principal_investigator = NULL,
   data_manager = NULL,
@@ -37,10 +41,11 @@ process_openforis_census(
 )
 }
 \arguments{
-\item{data_dir}{Path to the directory containing the OpenForis data exports
-(xlsx files). The function looks for a tree file matching
-\code{tree_file_pattern} and a plot file matching \code{plot_file_pattern}.
-Ignored if \code{tree_file} is provided explicitly.}
+\item{data_dir}{Path(s) to the directories containing the OpenForis data
+exports (xlsx files), one per device. In each, the function looks for a
+tree file matching \code{tree_file_pattern}, a recruit file matching
+\code{recruit_file_pattern} (remeasure format) and a plot file matching
+\code{plot_file_pattern}. Ignored for any file provided explicitly.}
 
 \item{codes_dir}{Path to the directory containing the OpenForis code-list
 CSVs. The function auto-detects files by pattern:
@@ -48,10 +53,10 @@ CSVs. The function auto-detects files by pattern:
 \code{code_light*}, \code{code_*status*}.
 Ignored for any code file provided explicitly.}
 
-\item{tree_file}{Path to the tree-level xlsx. If NULL, auto-detected from
+\item{tree_file}{Path(s) to the tree-level xlsx. If NULL, auto-detected from
 \code{data_dir} using \code{tree_file_pattern}.}
 
-\item{plot_file}{Path to the plot-level xlsx. If NULL, auto-detected from
+\item{plot_file}{Path(s) to the plot-level xlsx. If NULL, auto-detected from
 \code{data_dir} using \code{plot_file_pattern}. Set to FALSE to skip.}
 
 \item{observation_codes}{Path to the observation code-list CSV. If NULL,
@@ -66,11 +71,28 @@ auto-detected from \code{codes_dir}. Set to FALSE to skip.}
 \item{status_codes}{Path to the stem-status code-list CSV. If NULL,
 auto-detected from \code{codes_dir}. Set to FALSE to skip.}
 
+\item{recruit_file}{Path(s) to the recruit xlsx of the remeasure format
+(\code{recrue.xlsx}). If NULL, auto-detected from \code{data_dir}. Set to
+FALSE to skip.}
+
 \item{tree_file_pattern}{Glob pattern to find the tree xlsx in
 \code{data_dir} (default \code{"arbre*"}).}
 
+\item{recruit_file_pattern}{Glob pattern to find the recruit xlsx in
+\code{data_dir} (default \code{"recrue*"}).}
+
 \item{plot_file_pattern}{Glob pattern to find the plot xlsx in
-\code{data_dir} (default \code{"plot*"}).}
+\code{data_dir} (default \code{"plot*"}). Several devices give several
+rows for a plot: the census is dated from its first day.}
+
+\item{format}{\code{"auto"} (default: remeasure if a recruit file is found
+or the tree file has the remeasure-form columns, legacy otherwise),
+\code{"remeasure"} or \code{"legacy"}.}
+
+\item{carry_forward}{Remeasure format only. If TRUE (default), the previous
+POM, light, observations and observations on the diameter measurement are
+recorded for this census on live stems whose "changed?" answer is not
+"yes" and that have no new value.}
 
 \item{team_leader}{Character. Team leader name(s).}
 
@@ -80,7 +102,10 @@ auto-detected from \code{codes_dir}. Set to FALSE to skip.}
 
 \item{additional_people}{Character. Comma-separated additional people.}
 
-\item{census}{Integer. Census number. If NULL, must be provided later.}
+\item{census}{Census number: one integer for every plot, a vector named by
+plot, or a data frame with columns \code{plot_name} and \code{census}
+(plots of one mission can be at different censuses). If NULL, must be
+provided later.}
 
 \item{specimen_prefix}{Character prefix for specimen numbers (e.g. "PIRD").
 If NULL, specimen columns are left as-is.}
@@ -171,6 +196,16 @@ A list with components:
     with the one-digit tags each may have been read as - see
     \code{.lost_tag_zeros()}. Tags are read as text, so this only fires
     for cells stored as numbers in the workbook. Zero rows when clean.}
+  \item{new_stems}{Remeasure format: recruits recorded as a new stem of
+    an existing tree (\code{new_stem = "yes"}), with plot_name, tag and
+    main_stem_tag, to link to their tree. NULL if none.}
+  \item{dropped_specimens}{Remeasure format: specimen numbers left on stems
+    not marked as collected (\code{any_voucher} not 1), dropped from the
+    specimen list. NULL if none.}
+  \item{carried_forward}{Remeasure format: number of live stems whose
+    previous POM, light, observations and observations on the measurement
+    were recorded for this census.}
+  \item{format}{The export layout read: "remeasure" or "legacy".}
   \item{summary}{List with counts: n_plots, n_recruits, n_existing,
     n_measurements, n_specimens, n_multi_stem_groups, n_all_stems,
     n_duplicated_stems, trait_names.}
@@ -186,6 +221,27 @@ a list with three components ready for import:
   \item \code{measurements}: long-format trait table ready for the Feature Wizard
 }
 }
+\details{
+Two export layouts are read (\code{format}):
+\itemize{
+  \item \strong{remeasure} (the standard since the Bouamir census of
+    November 2026): the trees already tagged in \code{arbre.xlsx}
+    (tag in \code{arbre}), the recruits in \code{recrue.xlsx} (tag in
+    \code{tag}, with \code{nearest_tree}, \code{new_stem} and
+    \code{main_stem_tag}). The form shows the previous light,
+    observations and POM and asks whether they changed; with
+    \code{carry_forward = TRUE} the previous value is recorded for this
+    census when it did not. The specimen number is \code{specimen_number},
+    kept only where \code{any_voucher} is 1.
+  \item \strong{legacy}: one tree table, recruits marked by \code{state}
+    and tagged in \code{label_recrut}.
+}
+Two teams working on the same plots with two devices give one export per
+device: give their folders to \code{data_dir} (or their files to
+\code{tree_file}, \code{recruit_file} and \code{plot_file}) and they are
+read together. A tag entered on both devices is reported in
+\code{duplicated_stems}.
+}
 \examples{
 \dontrun{
 # Simplest usage — just point to the two directories:
@@ -197,6 +253,18 @@ result <- process_openforis_census(
   census = 2,
   specimen_prefix = "PIRD"
 )
+
+# Remeasure form, two teams on two devices:
+result <- process_openforis_census(
+  data_dir = c("path/to/mission/plot/tablette/export/",
+               "path/to/mission/plot/telephone/export/"),
+  codes_dir = "path/to/openforis/",
+  census = data.frame(plot_name = c("bouamir001", "bouamir010"),
+                      census = c(4, 2)),
+  specimen_prefix = "PIRD"
+)
+result$new_stems          # recruits to link to an existing tree
+result$dropped_specimens  # numbers on stems not collected
 
 # Or specify files individually:
 result <- process_openforis_census(
