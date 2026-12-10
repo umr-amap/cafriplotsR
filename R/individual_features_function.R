@@ -2259,7 +2259,8 @@ pivot_traits_to_wide <- function(data, include_census = FALSE) {
   }
   
   combined <- 
-    reduce(results[which(unlist(lapply(results, nrow)) > 0)], full_join, by = join_cols)
+    purrr::reduce(results[which(unlist(lapply(results, nrow)) > 0)],
+                  dplyr::full_join, by = join_cols)
   
   return(combined)
 }

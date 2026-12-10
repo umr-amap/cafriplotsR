@@ -2205,7 +2205,7 @@ reorganize_individual_columns <- function(individuals) {
     if (any(!colnames_traits %in% colnames_data)) {
 
       no_val_genus_level <-
-        expand_grid(id_n = unique(dataset_pivot$id_n),
+        tidyr::expand_grid(id_n = unique(dataset_pivot$id_n),
                     trait = colnames_traits[!colnames_traits %in% colnames_data]) %>%
         left_join(dataset %>% select(id_n, tax_gen, tax_fam)) %>%
         left_join(dataset_traits_pivot,
