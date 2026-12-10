@@ -1033,7 +1033,8 @@ get_updates_diconame <- function(id = NULL,
   if(!is.null(last_months) & !last_10_entry) {
     
     one_month_earlier <-
-      lubridate::month(Sys.Date() %m-% months(last_months))
+      lubridate::month(lubridate::`%m-%`(Sys.Date(),
+                                          lubridate::period(last_months, "months")))
     if(one_month_earlier < 10) one_month_earlier <- paste0("0", one_month_earlier)
     one_month_earlier <-
       paste(lubridate::year(Sys.Date()), one_month_earlier, sep="-")
