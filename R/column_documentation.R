@@ -39,6 +39,10 @@ describe_columns <- function(result, con = NULL) {
   combined_desc <- c(all_descriptions, all_descriptions_ind)
   # Deduplicate: keep last (individuals overrides plots for shared keys)
   combined_desc <- combined_desc[!duplicated(names(combined_desc), fromLast = TRUE)]
+  # Columns query_plots() computes, described nowhere in the database
+  output_desc <- .query_output_descriptions()
+  combined_desc <- c(combined_desc,
+                     output_desc[setdiff(names(output_desc), names(combined_desc))])
 
   # Determine style
   style <- attr(result, "style")
@@ -79,6 +83,38 @@ describe_columns <- function(result, con = NULL) {
   } else {
     stop("'result' must be a plot_query_list or data.frame.")
   }
+}
+
+
+#' Descriptions of columns computed by query_plots()
+#'
+#' Columns that exist in no database table under that name (herbarium
+#' specimen columns joined in by `merge_individuals_taxa()`), so
+#' `.get_column_descriptions()` has nothing for them.
+#'
+#' @return Named list, same shape as `.get_column_descriptions()`.
+#' @keywords internal
+#' @noRd
+.query_output_descriptions <- function() {
+  specimen <- function(description) {
+    list(description = description, category = "Herbarium specimen")
+  }
+  list(
+    colnam_specimen = specimen(paste0(
+      "Collector of the herbarium specimen linked to the individual. Empty ",
+      "when no specimen is linked.")),
+    colnbr = specimen("Collection number of the linked herbarium specimen."),
+    suffix = specimen(paste0(
+      "Suffix of the collection number of the linked herbarium specimen ",
+      "(e.g. A, B), if any.")),
+    specimen_link_type = specimen(paste0(
+      "How the linked specimen relates to the individual: ",
+      "'type_individual' = collected from this tree; ",
+      "'referenced_individual' = collected from another tree and used as a ",
+      "reference for its identification. When several specimens are linked, ",
+      "the one shown (and used for the identification) is the type link ",
+      "first, then the most recent determination."))
+  )
 }
 
 

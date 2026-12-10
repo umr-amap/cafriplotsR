@@ -163,7 +163,7 @@
     individuals_columns = c(
       "id_n", "plot_name", "tag", "distance_along_transect",
       "tax_fam", "tax_gen", "tax_sp_level", "dbh",
-      "colnbr", "colnam_specimen"
+      "colnbr", "colnam_specimen", "suffix", "specimen_link_type"
     ),
     keep_patterns = c("position_",
                       "strate",

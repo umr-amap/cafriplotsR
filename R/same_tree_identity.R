@@ -132,9 +132,12 @@
 #' determination. A specimen collected on the observatory row of a tree was
 #' collected from that tree, and governs its permanent-plot row too.
 #'
-#' @param links Data frame with `id_n`, `id_specimen`, `priority`, `det_date`.
+#' @param links Data frame with `id_n`, `id_specimen`, `priority`, `det_date`,
+#'   and optionally `linktype` (from `linktypelist`).
 #' @param groups Output of [.same_tree_groups()].
-#' @return Tibble `id_n_group`, `id_specimen`, one row per group with a link.
+#' @return Tibble `id_n_group`, `id_specimen`, one row per group with a link,
+#'   plus `specimen_link_type` (the chosen link's `linktype`) when `links` has
+#'   `linktype`.
 #' @keywords internal
 .pick_specimen_per_group <- function(links, groups) {
   links %>%
@@ -143,7 +146,8 @@
     dplyr::group_by(id_n_group) %>%
     dplyr::slice(1) %>%
     dplyr::ungroup() %>%
-    dplyr::select(id_n_group, id_specimen)
+    dplyr::select(id_n_group, id_specimen,
+                  dplyr::any_of(c(specimen_link_type = "linktype")))
 }
 
 

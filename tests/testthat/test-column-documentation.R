@@ -92,3 +92,16 @@ test_that('describe_columns handles plain data frames and plot_query_list object
   expect_true(is.data.frame(list_doc$metadata))
   expect_true(is.data.frame(list_doc$individuals))
 })
+
+test_that("herbarium specimen columns get a real description", {
+  desc <- .query_output_descriptions()
+  doc <- .describe_table_columns(
+    col_names = c("colnam_specimen", "colnbr", "suffix", "specimen_link_type"),
+    style = "permanent_plot_multi_census",
+    table_type = "individuals",
+    descriptions = desc
+  )
+  expect_equal(doc$category, rep("Herbarium specimen", 4))
+  expect_match(doc$description[4], "type_individual")
+  expect_match(doc$description[4], "referenced_individual")
+})

@@ -93,13 +93,13 @@ merge_individuals_taxa <- function(id_individual = NULL,
     links_raw %>%
       dplyr::left_join(
         dplyr::tbl(con, "linktypelist") %>%
-          dplyr::select(id_linktype, priority),
+          dplyr::select(id_linktype, priority, linktype),
         by = "id_linktype"
       )
   }, error = function(e) {
     # linktypelist doesn't exist yet - use default priority 0
     links_raw %>%
-      dplyr::mutate(priority = 0L)
+      dplyr::mutate(priority = 0L, linktype = NA_character_)
   })
 
   # Join specimen determination date for tie-breaking
@@ -109,8 +109,16 @@ merge_individuals_taxa <- function(id_individual = NULL,
         dplyr::select(id_specimen, dety, detm, detd),
       by = "id_specimen"
     ) %>%
-    dplyr::select(id_n, id_specimen, priority, dety, detm, detd) %>%
+    dplyr::select(id_n, id_specimen, priority, linktype, dplyr::any_of("type"),
+                  dety, detm, detd) %>%
     dplyr::collect()
+
+  # Older links carry their type in the legacy free-text column only
+  if ("type" %in% names(links_with_dates)) {
+    links_with_dates <- links_with_dates %>%
+      dplyr::mutate(linktype = dplyr::coalesce(linktype, as.character(type))) %>%
+      dplyr::select(-type)
+  }
 
   # Handle NULL priority values
   links_with_dates <- links_with_dates %>%

@@ -177,6 +177,25 @@ test_that(".pick_specimen_per_group() ranks the links of every member together",
   res <- res[order(res$id_n_group), ]
   # group 10: priority first (100 beats 50), then the most recent determination
   expect_equal(res$id_specimen, c(3L, 4L))
+  # no linktype in the links: no link type column
+  expect_false("specimen_link_type" %in% names(res))
+})
+
+test_that(".pick_specimen_per_group() returns the type of the chosen link", {
+  groups <- data.frame(id_n = c(10L, 20L, 30L), id_n_group = c(10L, 10L, 30L))
+  links <- data.frame(
+    id_n        = c(10L, 20L, 30L),
+    id_specimen = c(1L, 2L, 3L),
+    priority    = c(50L, 100L, 50L),
+    linktype    = c("referenced_individual", "type_individual",
+                    "referenced_individual"),
+    det_date    = as.Date(c("2024-01-01", "2010-01-01", "2000-01-01")))
+  res <- .pick_specimen_per_group(links, groups)
+  res <- res[order(res$id_n_group), ]
+  expect_equal(res$id_specimen, c(2L, 3L))
+  expect_equal(res$specimen_link_type,
+               c("type_individual", "referenced_individual"))
+  expect_false("linktype" %in% names(res))
 })
 
 test_that(".upd_identification() resolves a member over its tree", {
