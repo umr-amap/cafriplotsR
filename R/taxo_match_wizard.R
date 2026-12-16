@@ -142,6 +142,45 @@
                current$name_backbone %||% "internal")
 }
 
+#' Whether the controls show the settings a project was saved with
+#'
+#' Reopening a project sets the controls through the browser, a round trip
+#' at a time; until they all read back as saved, nothing may be written to
+#' the project.
+#'
+#' @param expected List, the settings saved in the project (see
+#'   `settings_now` in the app), or `NULL` when it saved none.
+#' @param current The same list as the controls stand now, or `NULL` when
+#'   they are not ready.
+#'
+#' @return `TRUE` once every saved setting is back.
+#'
+#' @keywords internal
+.taxo_settings_restored <- function(expected, current) {
+  if (is.null(expected)) return(TRUE)
+  if (is.null(current)) return(FALSE)
+  same <- function(a, b) identical(as.character(a %||% ""), as.character(b %||% ""))
+
+  mode <- expected$mode %||% "single"
+  columns_ok <- if (identical(mode, "multiple")) {
+    same(expected$genus_column, current$genus_column) &&
+      same(expected$species_column, current$species_column) &&
+      same(expected$family_column, current$family_column)
+  } else {
+    same(expected$column, current$column)
+  }
+  threshold_ok <- is.null(expected$min_similarity) || isTRUE(all.equal(
+    as.numeric(expected$min_similarity), as.numeric(current$min_similarity),
+    tolerance = 1e-6
+  ))
+
+  same(mode, current$mode) &&
+    columns_ok &&
+    identical(isTRUE(expected$include_authors), isTRUE(current$include_authors)) &&
+    threshold_ok &&
+    same(expected$name_backbone %||% "internal", current$name_backbone %||% "internal")
+}
+
 #' Similarity threshold from the percentage field
 #'
 #' @param percent Numeric value of the field, possibly `NULL` or `NA` while

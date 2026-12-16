@@ -26,6 +26,11 @@ mod_column_select_ui <- function(id) {
 #' @param data Reactive data.frame from data input module
 #' @param initial_column Character, optional pre-selected column name
 #' @param i18n Reactive returning shiny.i18n translator
+#' @param restore Optional reactive returning column settings saved in a
+#'   project - a list with `mode`, `column`, `genus_column`,
+#'   `species_column`, `family_column` and `include_authors` - or `NULL`.
+#'   While set, these are the selections offered whenever the data has the
+#'   columns they name.
 #'
 #' @return Reactive list with $column (selected column name), $include_authors
 #'   (logical), $data (potentially modified data), $mode ("single" or
@@ -33,7 +38,8 @@ mod_column_select_ui <- function(id) {
 #'   $family_column
 #'
 #' @keywords internal
-mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
+mod_column_select_server <- function(id, data, initial_column = NULL, i18n,
+                                     restore = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
     # Module title
@@ -60,12 +66,33 @@ mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
         )
       }
 
-      # Determine selected column
-      selected_col <- if (!is.null(initial_column) && initial_column %in% char_cols) {
-        initial_column
-      } else {
-        char_cols[1]
+      # Which value each control starts from: a project being reopened, then
+      # what the user had already chosen (a language switch re-renders these
+      # controls and used to reset them), then the defaults.
+      saved <- if (!is.null(restore)) restore() else NULL
+      pick <- function(choices, ...) {
+        for (value in list(...)) {
+          if (!is.null(value) && length(value) == 1 && !is.na(value) &&
+              value %in% choices) {
+            return(value)
+          }
+        }
+        NULL
       }
+      current <- function(id) shiny::isolate(input[[id]])
+      with_none <- c("", char_cols)
+
+      selected_col <- pick(
+        char_cols, saved$column, current("column_name"), initial_column,
+        char_cols[1]
+      )
+      selected_mode <- pick(
+        c("single", "multiple"), saved$mode, current("column_mode"), "single"
+      )
+      selected_genus <- pick(with_none, saved$genus_column, current("genus_column"), "")
+      selected_species <- pick(with_none, saved$species_column, current("species_column"), "")
+      selected_family <- pick(with_none, saved$family_column, current("family_column"), "")
+      selected_authors <- isTRUE(saved$include_authors %||% current("include_authors"))
 
       # Build choices vector for column mode
       mode_choices <- c("single", "multiple")
@@ -83,7 +110,7 @@ mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
           inputId = ns("column_mode"),
           label = shiny::strong(i18n()$t("Column structure:")),
           choices = mode_choices,
-          selected = "single"
+          selected = selected_mode
         ),
 
         # Single column mode
@@ -118,7 +145,7 @@ mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
                   inputId = ns("genus_column"),
                   label = i18n()$t("Genus column:"),
                   choices = c(none_choice, char_cols),
-                  selected = ""
+                  selected = selected_genus
                 ),
                 shiny::helpText(i18n()$t("Genus name only, e.g. Garcinia"))
               ),
@@ -128,7 +155,7 @@ mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
                   inputId = ns("species_column"),
                   label = i18n()$t("Species epithet column:"),
                   choices = c(none_choice, char_cols),
-                  selected = ""
+                  selected = selected_species
                 ),
                 shiny::helpText(i18n()$t("Second word of the name only, e.g. kola - not Garcinia kola. If a column holds the full name (genus + epithet), use Single column mode instead."))
               ),
@@ -138,7 +165,7 @@ mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
                   inputId = ns("family_column"),
                   label = i18n()$t("Family column:"),
                   choices = c(none_choice, char_cols),
-                  selected = ""
+                  selected = selected_family
                 ),
                 shiny::helpText(i18n()$t("Family name, e.g. Clusiaceae. Used only when genus is empty."))
               )
@@ -150,11 +177,43 @@ mod_column_select_server <- function(id, data, initial_column = NULL, i18n) {
         shiny::checkboxInput(
           inputId = ns("include_authors"),
           label = i18n()$t("Match with author names"),
-          value = FALSE
+          value = selected_authors
         ),
-        shiny::helpText(i18n()$t("Include author names in matching (slower but more precise)"))
+        # What the option changes, on a name written with its author: the
+        # matching strips the author either way, so "off" never loses the
+        # match - "on" also compares the author, which is what tells apart
+        # two taxa published under the same name.
+        shiny::div(
+          class = "help-block",
+          style = "margin-top: -5px;",
+          shiny::p(
+            style = "margin-bottom: 4px;",
+            i18n()$t("For a name written with its author, e.g."), " ",
+            shiny::tags$code("Afzelia africana Sm. ex Pers.")
+          ),
+          shiny::tags$ul(
+            style = "padding-left: 18px; margin-bottom: 4px;",
+            shiny::tags$li(
+              shiny::strong(i18n()$t("Unticked:")), " ",
+              i18n()$t("the author is ignored; the name is matched on Afzelia africana alone.")
+            ),
+            shiny::tags$li(
+              shiny::strong(i18n()$t("Ticked:")), " ",
+              i18n()$t("the author is compared too. When several taxa share the same name (homonyms), the one whose author is closest to Sm. ex Pers. is chosen, and suggestions are ranked by author. A different or missing author never prevents a match on the name. Slightly slower.")
+            )
+          ),
+          shiny::p(
+            style = "margin: 0;",
+            i18n()$t("Leave it unticked if your names have no authors.")
+          )
+        )
       )
     })
+
+    # Rendered even while its step is hidden: the selected column only exists
+    # once these controls do, and a reopened project needs it to rebuild its
+    # results without making the user walk back through the names step.
+    shiny::outputOptions(output, "column_controls", suspendWhenHidden = FALSE)
 
     # Reactive to create combined column if in multiple mode
     processed_data <- shiny::reactive({

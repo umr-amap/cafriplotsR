@@ -41,7 +41,8 @@ Imports:
     grDevices,
     curl,
     jsonlite,
-    callr
+    callr,
+    RSQLite
 Suggests:
     getPass,
     openxlsx,
@@ -62,7 +63,6 @@ Suggests:
     shinytest2,
     withr,
     chromote,
-    RSQLite,
     zip,
     png,
     jpeg

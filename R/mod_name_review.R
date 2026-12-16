@@ -50,6 +50,11 @@ mod_name_review_ui <- function(id) {
 #' @param backbone Reactive returning the cached backbone tibble (or NULL).
 #'   When non-NULL, custom searches and selection lookups go through the
 #'   cached backbone — required for offline mode.
+#' @param restore Optional reactive returning decisions saved in a project:
+#'   a list with `decisions` (named list, as in the returned `decisions`) and
+#'   `params` (the `params` of the matching results they were made on, or
+#'   `NULL`). They are applied once matching results with the same name
+#'   column and the same names are available.
 #'
 #' @return Reactive list with updated match results
 #'
@@ -58,7 +63,8 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
                                    max_suggestions = 20,
                                    min_similarity = .default_min_similarity(),
                                    i18n,
-                                   backbone = shiny::reactive(NULL)) {
+                                   backbone = shiny::reactive(NULL),
+                                   restore = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
     # Reactive values
@@ -67,6 +73,14 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
     review_decisions <- shiny::reactiveVal(list())
     updated_data <- shiny::reactiveVal(NULL)
     custom_search_matches <- shiny::reactiveVal(NULL)
+
+    # Decisions from a reopened project, waiting for the results they belong
+    # to. Held rather than applied straight away: when a project is opened,
+    # the results on screen may still be the previous ones for a moment.
+    restore_seed <- shiny::reactiveVal(NULL)
+    if (!is.null(restore)) {
+      shiny::observeEvent(restore(), restore_seed(restore()))
+    }
 
     # Backbone for match_taxonomic_names(), with its name index built once.
     # Handing that function a NULL backbone made it reload the whole cache from
@@ -81,22 +95,33 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
       .prepare_backbone_for_matching(bb)
     })
 
-    # Initialize unmatched names from match results
+    # Initialize from match results. Decisions already made are kept for the
+    # names still unmatched and applied to the new data: a run repeated with
+    # another threshold used to keep counting them as reviewed while dropping
+    # them from the exported table.
     shiny::observe({
       req(match_results())
 
       results <- match_results()
-      unmatched <- results$unmatched
+      unmatched <- results$unmatched %||% character(0)
 
-      if (length(unmatched) > 0) {
-        unmatched_names(unmatched)
-        current_index(1)
+      seed <- shiny::isolate(restore_seed())
+      decisions <- if (!is.null(seed) && .review_seed_fits(seed$params, results$params)) {
+        restore_seed(NULL)
+        seed$decisions %||% list()
       } else {
-        unmatched_names(character(0))
+        shiny::isolate(review_decisions())
       }
+      decisions <- decisions[names(decisions) %in% unmatched]
 
-      # Initialize with matched data
-      updated_data(results$data)
+      unmatched_names(unmatched)
+      review_decisions(decisions)
+      updated_data(.apply_review_decisions(
+        results$data, .review_name_column(results), decisions
+      ))
+
+      first_pending <- which(!unmatched %in% names(decisions))[1]
+      current_index(if (is.na(first_pending)) 1 else first_pending)
     })
 
     # Module title
@@ -788,87 +813,14 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
       current_index(nxt)
     }
 
-    # Helper function to update data with decision
+    # Apply one decision to the table. Only rows of the matched name column
+    # that are still unmatched are filled, as before.
     .update_data_with_decision <- function(name, decision) {
-      data <- updated_data()
-
-      # Find column name (from match_results)
-      results <- match_results()
-
-      # Find the column containing the name (handle NA specially)
-      # Only check character or factor columns to avoid date/time comparison errors
-      if (is.na(name)) {
-        col_name <- names(results$data)[which(sapply(results$data, function(col) {
-          # Only check character or factor columns
-          if (is.character(col) || is.factor(col)) {
-            any(is.na(col))
-          } else {
-            FALSE
-          }
-        }))[1]]
-      } else {
-        col_name <- names(results$data)[which(sapply(results$data, function(col) {
-          # Only check character or factor columns to avoid POSIXt comparison errors
-          if (is.character(col) || is.factor(col)) {
-            any(col == name, na.rm = TRUE)
-          } else {
-            FALSE
-          }
-        }))[1]]
-      }
-
-      if (!is.null(col_name)) {
-        # Create a row mask for matching (handle NA specially)
-        if (is.na(name)) {
-          # For NA values, match rows where column is NA and idtax_n is also NA
-          data <- data %>%
-            dplyr::mutate(
-              idtax_n = ifelse(is.na(!!rlang::sym(col_name)) & is.na(idtax_n),
-                              decision$idtax_n, idtax_n),
-              idtax_good_n = ifelse(is.na(!!rlang::sym(col_name)) & is.na(idtax_good_n),
-                                   decision$idtax_good_n, idtax_good_n),
-              matched_name = ifelse(is.na(!!rlang::sym(col_name)) & is.na(matched_name),
-                                   decision$matched_name, matched_name),
-              corrected_name = ifelse(is.na(!!rlang::sym(col_name)) & is.na(corrected_name),
-                                     decision$corrected_name, corrected_name),
-              match_method = ifelse(is.na(!!rlang::sym(col_name)) & is.na(match_method),
-                                   decision$match_method, match_method),
-              match_score = ifelse(is.na(!!rlang::sym(col_name)) & is.na(match_score),
-                                  decision$match_score, match_score)
-            )
-        } else {
-          # For non-NA values, use normal equality check
-          data <- data %>%
-            dplyr::mutate(
-              idtax_n = ifelse(!is.na(!!rlang::sym(col_name)) &
-                              !!rlang::sym(col_name) == name &
-                              is.na(idtax_n),
-                              decision$idtax_n, idtax_n),
-              idtax_good_n = ifelse(!is.na(!!rlang::sym(col_name)) &
-                                   !!rlang::sym(col_name) == name &
-                                   is.na(idtax_good_n),
-                                   decision$idtax_good_n, idtax_good_n),
-              matched_name = ifelse(!is.na(!!rlang::sym(col_name)) &
-                                   !!rlang::sym(col_name) == name &
-                                   is.na(matched_name),
-                                   decision$matched_name, matched_name),
-              corrected_name = ifelse(!is.na(!!rlang::sym(col_name)) &
-                                     !!rlang::sym(col_name) == name &
-                                     is.na(corrected_name),
-                                     decision$corrected_name, corrected_name),
-              match_method = ifelse(!is.na(!!rlang::sym(col_name)) &
-                                   !!rlang::sym(col_name) == name &
-                                   is.na(match_method),
-                                   decision$match_method, match_method),
-              match_score = ifelse(!is.na(!!rlang::sym(col_name)) &
-                                  !!rlang::sym(col_name) == name &
-                                  is.na(match_score),
-                                  decision$match_score, match_score)
-            )
-        }
-
-        updated_data(data)
-      }
+      updated_data(.apply_review_decisions(
+        updated_data(),
+        .review_name_column(match_results()),
+        stats::setNames(list(decision), name)
+      ))
     }
 
     # Return updated results
@@ -1004,4 +956,80 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
   } else {
     sprintf(translator$t("Matched to: %s"), matched)
   }
+}
+
+
+#' Apply review decisions to the matching output
+#'
+#' Fills the match columns of the rows whose name is one a decision was made
+#' for. Only rows still unmatched are filled, so a decision never overwrites
+#' an automatic match. Decisions marking a name as unresolved change nothing.
+#'
+#' @param data data.frame, the matching output.
+#' @param column Character, the name column the matching ran on.
+#' @param decisions Named list, one element per reviewed name, each a list
+#'   with `type`, `idtax_n`, `idtax_good_n`, `matched_name`,
+#'   `corrected_name`, `match_method` and `match_score`.
+#'
+#' @return `data` with the decisions applied.
+#' @keywords internal
+.apply_review_decisions <- function(data, column, decisions) {
+  if (is.null(data) || length(decisions) == 0 || is.null(column) ||
+      !column %in% names(data) || !"idtax_n" %in% names(data)) {
+    return(data)
+  }
+  keep <- decisions[!vapply(decisions, function(d) identical(d$type, "unresolved"),
+                            logical(1))]
+  if (length(keep) == 0) return(data)
+
+  idx <- match(as.character(data[[column]]), names(keep))
+  hit <- !is.na(idx) & is.na(data$idtax_n)
+  if (!any(hit)) return(data)
+
+  fields <- c("idtax_n", "idtax_good_n", "matched_name", "corrected_name",
+              "match_method", "match_score")
+  for (f in fields) {
+    values <- unlist(lapply(keep, function(d) d[[f]] %||% NA), use.names = FALSE)
+    if (!f %in% names(data)) data[[f]] <- NA
+    data[[f]][hit] <- values[idx[hit]]
+  }
+  data
+}
+
+#' Name column of a matching result
+#'
+#' @param results List returned by the matching module.
+#'
+#' @return The column the run matched on, from `results$params`. Results that
+#'   do not record it fall back to the first text column holding an unmatched
+#'   name, which is how decisions were placed before the column was recorded.
+#' @keywords internal
+.review_name_column <- function(results) {
+  col <- results$params$column
+  if (!is.null(col) && col %in% names(results$data)) return(col)
+
+  name <- results$unmatched[1]
+  if (is.null(name) || is.na(name)) return(NULL)
+  is_text <- vapply(results$data, function(x) is.character(x) || is.factor(x),
+                    logical(1))
+  holds <- vapply(names(results$data)[is_text], function(n) {
+    any(results$data[[n]] == name, na.rm = TRUE)
+  }, logical(1))
+  if (any(holds)) names(holds)[holds][1] else NULL
+}
+
+#' Whether saved decisions belong to a matching result
+#'
+#' @param saved_params `params` of the results the decisions were made on, or
+#'   `NULL` when the saved project held no results.
+#' @param params `params` of the results now available.
+#'
+#' @return `TRUE` when both ran on the same column of the same names - or
+#'   when there were no saved results, in which case the saved decisions (if
+#'   any) can only be an empty start.
+#' @keywords internal
+.review_seed_fits <- function(saved_params, params) {
+  if (is.null(saved_params)) return(TRUE)
+  identical(saved_params$column, params$column) &&
+    identical(saved_params$input_hash, params$input_hash)
 }

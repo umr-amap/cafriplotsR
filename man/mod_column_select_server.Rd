@@ -4,7 +4,7 @@
 \alias{mod_column_select_server}
 \title{Column Select Module - Server}
 \usage{
-mod_column_select_server(id, data, initial_column = NULL, i18n)
+mod_column_select_server(id, data, initial_column = NULL, i18n, restore = NULL)
 }
 \arguments{
 \item{id}{Character, module ID}
@@ -14,6 +14,12 @@ mod_column_select_server(id, data, initial_column = NULL, i18n)
 \item{initial_column}{Character, optional pre-selected column name}
 
 \item{i18n}{Reactive returning shiny.i18n translator}
+
+\item{restore}{Optional reactive returning column settings saved in a
+project - a list with `mode`, `column`, `genus_column`,
+`species_column`, `family_column` and `include_authors` - or `NULL`.
+While set, these are the selections offered whenever the data has the
+columns they name.}
 }
 \value{
 Reactive list with $column (selected column name), $include_authors

@@ -4,7 +4,13 @@
 \alias{mod_data_input_server}
 \title{Data Input Module - Server}
 \usage{
-mod_data_input_server(id, provided_data = NULL, i18n)
+mod_data_input_server(
+  id,
+  provided_data = NULL,
+  i18n,
+  restore = NULL,
+  source_name = NULL
+)
 }
 \arguments{
 \item{id}{Character, module ID}
@@ -12,6 +18,12 @@ mod_data_input_server(id, provided_data = NULL, i18n)
 \item{provided_data}{Reactive or data.frame, optional pre-loaded data}
 
 \item{i18n}{Reactive returning shiny.i18n translator}
+
+\item{restore}{Optional reactive returning names saved in a project: a list
+with `data` (data.frame) and `label` (where they first came from).}
+
+\item{source_name}{Optional \code{shiny::reactiveVal()}, kept set to the
+name of the file the data came from (or a label for pasted names).}
 }
 \value{
 Reactive data.frame with user data
