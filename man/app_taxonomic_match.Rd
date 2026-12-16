@@ -10,7 +10,8 @@ app_taxonomic_match(
   language = "fr",
   max_suggestions = 20,
   mode = "interactive",
-  pool_taxa = NULL
+  pool_taxa = NULL,
+  project_dir = NULL
 )
 }
 \arguments{
@@ -25,6 +26,11 @@ app_taxonomic_match(
 \item{mode}{Character, review mode ("interactive" or "batch"), default: "interactive"}
 
 \item{pool_taxa}{Optional connection pool for taxa database (will prompt for login if NULL)}
+
+\item{project_dir}{Optional character, folder where projects are saved when
+the app runs locally. Default: a folder under
+`tools::R_user_dir("CafriplotsR", "data")`. Ignored when the app is
+served, where projects are only kept for the session and downloaded.}
 }
 \value{
 Shiny app object

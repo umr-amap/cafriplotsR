@@ -35,11 +35,16 @@ mod_data_input_ui <- function(id) {
 #' @param id Character, module ID
 #' @param provided_data Reactive or data.frame, optional pre-loaded data
 #' @param i18n Reactive returning shiny.i18n translator
+#' @param restore Optional reactive returning names saved in a project: a list
+#'   with `data` (data.frame) and `label` (where they first came from).
+#' @param source_name Optional \code{shiny::reactiveVal()}, kept set to the
+#'   name of the file the data came from (or a label for pasted names).
 #'
 #' @return Reactive data.frame with user data
 #'
 #' @keywords internal
-mod_data_input_server <- function(id, provided_data = NULL, i18n) {
+mod_data_input_server <- function(id, provided_data = NULL, i18n,
+                                  restore = NULL, source_name = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
     # Reactive values
@@ -423,6 +428,24 @@ mod_data_input_server <- function(id, provided_data = NULL, i18n) {
         )
       )
     })
+
+    # Names from a reopened project
+    if (!is.null(restore)) {
+      shiny::observeEvent(restore(), {
+        r <- restore()
+        shiny::req(r$data)
+        user_data(r$data)
+        label <- r$label
+        if (is.null(label) || is.na(label) || !nzchar(label)) {
+          label <- i18n()$t("Project")
+        }
+        file_name(label)
+      })
+    }
+
+    if (!is.null(source_name)) {
+      shiny::observe(source_name(file_name()))
+    }
 
     # Return reactive data
     return(user_data)

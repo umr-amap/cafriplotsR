@@ -75,6 +75,26 @@
   if (file.exists(path)) tryCatch(readRDS(path), error = function(e) NULL) else NULL
 }
 
+#' Whether saved matching results belong to the data now loaded
+#'
+#' @param params `params` of the saved results.
+#' @param data data.frame now loaded (after column selection).
+#' @param column Character, name column now selected.
+#' @param include_authors Logical, author matching now selected.
+#'
+#' @return `TRUE` when the results were computed on this column of these
+#'   names, with the same author setting.
+#' @keywords internal
+.restored_results_fit <- function(params, data, column, include_authors) {
+  if (is.null(params) || is.null(data) || is.null(column) ||
+      !column %in% names(data) || is.null(params$input_hash)) {
+    return(FALSE)
+  }
+  identical(params$column, column) &&
+    identical(isTRUE(params$include_authors), isTRUE(include_authors)) &&
+    identical(.compute_input_hash(unique(data[[column]])), params$input_hash)
+}
+
 .delete_matching_checkpoint <- function(input_hash, path = NULL) {
   if (is.null(path)) path <- .checkpoint_path(input_hash)
   if (file.exists(path)) file.remove(path)
@@ -282,6 +302,10 @@ mod_auto_matching_ui <- function(id) {
 #' @param running Optional \code{shiny::reactiveVal()}, set to TRUE while a run
 #'   is in progress and FALSE otherwise, so the app can hold navigation still
 #'   during a run.
+#' @param restore Optional reactive returning results saved in a project:
+#'   a list whose `results` element is `NULL` or a list with `data`, `stats`
+#'   and `params` (as returned by this module). They replace the module's
+#'   results once its data and name column match those the run used.
 #'
 #' @return Reactive list containing:
 #'   \itemize{
@@ -300,7 +324,8 @@ mod_auto_matching_server <- function(id, data, column_name, include_authors,
                                      min_similarity = shiny::reactive(
                                        .default_min_similarity()
                                      ),
-                                     running = NULL) {
+                                     running = NULL,
+                                     restore = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
     # Reactive values
@@ -580,9 +605,42 @@ mod_auto_matching_server <- function(id, data, column_name, include_authors,
       trigger = shiny::reactive(trigger_cache_modal())
     )
 
+    # Results saved in a project, waiting for the data they were computed
+    # from. Reopening a project sets the data, then the column inputs, in
+    # several round trips to the browser; the results are applied once the
+    # data and the name column are back to what the run used, and not before,
+    # or the next change would wipe them.
+    pending_restore <- shiny::reactiveVal(NULL)
+
+    try_apply_restore <- function(df) {
+      pr <- shiny::isolate(pending_restore())
+      if (is.null(pr)) return(FALSE)
+      col <- tryCatch(shiny::isolate(column_name()), error = function(e) NULL)
+      authors <- tryCatch(shiny::isolate(include_authors()), error = function(e) NULL)
+      if (!.restored_results_fit(pr$params, df, col, authors)) return(FALSE)
+
+      matched_data(pr$data)
+      match_stats(pr$stats)
+      run_params(pr$params)
+      pending_restore(NULL)
+      TRUE
+    }
+
+    if (!is.null(restore)) {
+      shiny::observeEvent(restore(), {
+        pending_restore(restore()$results)
+        # The data may already be the right one, e.g. the same project
+        # opened twice; then no data change will come to apply it.
+        df <- tryCatch(data(), error = function(e) NULL)
+        if (!is.null(df)) try_apply_restore(df)
+      })
+    }
+
     # Reset results when data changes
     shiny::observe({
-      data()  # Trigger on data change
+      df <- data()  # Trigger on data change
+
+      if (try_apply_restore(df)) return(invisible(NULL))
 
       matched_data(NULL)
       match_stats(NULL)
@@ -823,7 +881,10 @@ mod_auto_matching_server <- function(id, data, column_name, include_authors,
         include_authors = incl_authors,
         min_similarity  = min_sim,
         name_backbone   = .chosen_name_backbone(name_backbone),
-        is_offline      = isTRUE(is_offline())
+        is_offline      = isTRUE(is_offline()),
+        # Which names the run looked up: lets saved results and decisions be
+        # matched back to the data they were computed from.
+        input_hash      = input_hash
       ))
 
       # Computed here, in the parent, so that a worker process writes its

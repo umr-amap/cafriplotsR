@@ -13,7 +13,8 @@ mod_auto_matching_server(
   name_backbone = NULL,
   is_offline = shiny::reactive(FALSE),
   min_similarity = shiny::reactive(.default_min_similarity()),
-  running = NULL
+  running = NULL,
+  restore = NULL
 )
 }
 \arguments{
@@ -40,6 +41,11 @@ matching, as a proportion in 0-1.}
 \item{running}{Optional \code{shiny::reactiveVal()}, set to TRUE while a run
 is in progress and FALSE otherwise, so the app can hold navigation still
 during a run.}
+
+\item{restore}{Optional reactive returning results saved in a project:
+a list whose `results` element is `NULL` or a list with `data`, `stats`
+and `params` (as returned by this module). They replace the module's
+results once its data and name column match those the run used.}
 }
 \value{
 Reactive list containing:

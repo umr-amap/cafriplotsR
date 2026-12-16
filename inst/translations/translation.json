@@ -12232,6 +12232,134 @@
     {
       "en": "Review complete! Click Next to download the results.",
       "fr": "Révision terminée ! Cliquez sur Suivant pour télécharger les résultats."
+    },
+    {
+      "en": "Project",
+      "fr": "Projet"
+    },
+    {
+      "en": "Project:",
+      "fr": "Projet :"
+    },
+    {
+      "en": "Project opened:",
+      "fr": "Projet ouvert :"
+    },
+    {
+      "en": "The project could not be saved:",
+      "fr": "Le projet n'a pas pu être enregistré :"
+    },
+    {
+      "en": "Wait for the matching to finish before opening another project.",
+      "fr": "Attendez la fin de l'appariement avant d'ouvrir un autre projet."
+    },
+    {
+      "en": "This file is not a project of this app, or it was saved by a newer version of the package.",
+      "fr": "Ce fichier n'est pas un projet de cette application, ou il a été enregistré par une version plus récente du package."
+    },
+    {
+      "en": "This project holds no names.",
+      "fr": "Ce projet ne contient aucun nom."
+    },
+    {
+      "en": "Part of the project could not be restored. Check the settings and run the matching again if needed.",
+      "fr": "Une partie du projet n'a pas pu être restaurée. Vérifiez les paramètres et relancez l'appariement si nécessaire."
+    },
+    {
+      "en": "No project yet: one is created when you start the matching, so the work can be picked up later.",
+      "fr": "Pas encore de projet : il est créé au lancement de l'appariement, pour pouvoir reprendre le travail plus tard."
+    },
+    {
+      "en": "saved automatically on this computer",
+      "fr": "enregistré automatiquement sur cet ordinateur"
+    },
+    {
+      "en": "Changes not downloaded yet: this server does not keep projects.",
+      "fr": "Modifications pas encore téléchargées : ce serveur ne conserve pas les projets."
+    },
+    {
+      "en": "Download project",
+      "fr": "Télécharger le projet"
+    },
+    {
+      "en": "Download a copy",
+      "fr": "Télécharger une copie"
+    },
+    {
+      "en": "Continue a project",
+      "fr": "Reprendre un projet"
+    },
+    {
+      "en": "Open a project file (.cafritaxo)",
+      "fr": "Ouvrir un fichier de projet (.cafritaxo)"
+    },
+    {
+      "en": "Projects are not kept on this server. Download yours from the bar at the top of the page, then open it here to carry on.",
+      "fr": "Les projets ne sont pas conservés sur ce serveur. Téléchargez le vôtre depuis la barre en haut de la page, puis ouvrez-le ici pour reprendre."
+    },
+    {
+      "en": "Projects are saved on this computer as you work. A project file downloaded elsewhere can also be opened here.",
+      "fr": "Les projets sont enregistrés sur cet ordinateur au fil du travail. Un fichier de projet téléchargé ailleurs peut aussi être ouvert ici."
+    },
+    {
+      "en": "No saved project yet.",
+      "fr": "Aucun projet enregistré pour l'instant."
+    },
+    {
+      "en": "%d names",
+      "fr": "%d noms"
+    },
+    {
+      "en": "%d left to review",
+      "fr": "%d à réviser"
+    },
+    {
+      "en": "open",
+      "fr": "ouvert"
+    },
+    {
+      "en": "Open",
+      "fr": "Ouvrir"
+    },
+    {
+      "en": "Delete",
+      "fr": "Supprimer"
+    },
+    {
+      "en": "Delete this project?",
+      "fr": "Supprimer ce projet ?"
+    },
+    {
+      "en": "The file is removed from this computer. This cannot be undone.",
+      "fr": "Le fichier est supprimé de cet ordinateur. Cette action est irréversible."
+    },
+    {
+      "en": "The project file could not be copied.",
+      "fr": "Le fichier de projet n'a pas pu être copié."
+    },
+    {
+      "en": "For a name written with its author, e.g.",
+      "fr": "Pour un nom écrit avec son auteur, par ex."
+    },
+    {
+      "en": "Unticked:",
+      "fr": "Non cochée :"
+    },
+    {
+      "en": "Ticked:",
+      "fr": "Cochée :"
+    },
+    {
+      "en": "the author is ignored; the name is matched on Afzelia africana alone.",
+      "fr": "l'auteur est ignoré ; le nom est apparié sur Afzelia africana seul."
+    },
+    {
+      "en": "the author is compared too. When several taxa share the same name (homonyms), the one whose author is closest to Sm. ex Pers. is chosen, and suggestions are ranked by author. A different or missing author never prevents a match on the name. Slightly slower.",
+      "fr": "l'auteur est aussi comparé. Quand plusieurs taxons portent le même nom (homonymes), celui dont l'auteur est le plus proche de Sm. ex Pers. est retenu, et les suggestions sont classées selon l'auteur. Un auteur différent ou absent n'empêche jamais l'appariement sur le nom. Un peu plus lent."
+    },
+    {
+      "en": "Leave it unticked if your names have no authors.",
+      "fr": "Laissez-la décochée si vos noms n'ont pas d'auteur."
     }
   ]
 }

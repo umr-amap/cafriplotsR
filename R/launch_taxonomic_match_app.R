@@ -22,6 +22,11 @@
 #'   - "batch": Review all names in table view (not yet implemented)
 #' @param launch.browser Logical, whether to launch app in browser.
 #'   Default: TRUE
+#' @param project_dir Character, folder where projects are saved. Default
+#'   (`NULL`): a `taxo_projects` folder under
+#'   `tools::R_user_dir("CafriplotsR", "data")`, which stays the same
+#'   whatever the working directory, so that projects are listed again on the
+#'   next launch.
 #'
 #' @return Invisibly returns NULL. The app runs until user closes it.
 #'
@@ -51,6 +56,25 @@
 #' 4. **Review**: Manually review unmatched names with suggestions (optional)
 #' 5. **Export**: Download results in Excel, CSV, or RDS format
 #' 6. **Traits**: Optionally add trait data (not offered offline)
+#'
+#' ## Projects
+#'
+#' Starting the matching creates a project: a single `.cafritaxo` file (an
+#' SQLite database) holding the names as loaded, the settings, the matching
+#' results, every review decision, and the checkpoint of a run that was
+#' interrupted. Reopening it puts all of these back and returns to the step
+#' the work was left at; an interrupted run resumes from its checkpoint when
+#' Start is clicked.
+#'
+#' - **Locally**, the project is saved as you work, in `project_dir`, and
+#'   listed under *Continue a project* on the first step at the next launch.
+#' - **On the hosted app**, nothing is kept on the server: download the
+#'   project from the bar at the top of the page, and open the file on the
+#'   first step to carry on. The bar says when there are changes not yet
+#'   downloaded.
+#'
+#' A project file can be moved between computers, and between the local and
+#' the hosted app.
 #'
 #' ## Match Quality
 #'
@@ -107,7 +131,8 @@ launch_taxonomic_match_app <- function(
   language = c("fr", "en"),
   max_suggestions = 20,
   mode = c("interactive", "batch"),
-  launch.browser = TRUE
+  launch.browser = TRUE,
+  project_dir = NULL
 ) {
 
   # Validate parameters
@@ -149,7 +174,8 @@ launch_taxonomic_match_app <- function(
     language = language,
     max_suggestions = max_suggestions,
     mode = mode,
-    pool_taxa = NULL  # Connection will be established within the app
+    pool_taxa = NULL,  # Connection will be established within the app
+    project_dir = project_dir
   )
 
   # Run app

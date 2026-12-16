@@ -11,7 +11,8 @@ mod_name_review_server(
   max_suggestions = 20,
   min_similarity = .default_min_similarity(),
   i18n,
-  backbone = shiny::reactive(NULL)
+  backbone = shiny::reactive(NULL),
+  restore = NULL
 )
 }
 \arguments{
@@ -31,6 +32,12 @@ The slider takes over once the user moves it.}
 \item{backbone}{Reactive returning the cached backbone tibble (or NULL).
 When non-NULL, custom searches and selection lookups go through the
 cached backbone — required for offline mode.}
+
+\item{restore}{Optional reactive returning decisions saved in a project:
+a list with `decisions` (named list, as in the returned `decisions`) and
+`params` (the `params` of the matching results they were made on, or
+`NULL`). They are applied once matching results with the same name
+column and the same names are available.}
 }
 \value{
 Reactive list with updated match results
