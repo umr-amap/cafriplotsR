@@ -13,6 +13,8 @@ mod_auto_matching_ui(id)
 Shiny UI element
 }
 \description{
-Auto Matching Module - UI
+The Start button, the progress of a run and the summary of its result. The
+settings the run uses (similarity threshold, output backbone) are not here:
+the app sets them on the same step, above this module, and passes them in.
 }
 \keyword{internal}

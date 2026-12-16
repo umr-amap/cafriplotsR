@@ -419,10 +419,7 @@ mod_data_input_server <- function(id, provided_data = NULL, i18n) {
         shiny::p(
           style = "margin: 6px 0 0 0; color: #2c7a3f;",
           shiny::icon("arrow-right"), " ",
-          i18n()$t(paste0(
-            "Next: check the selected column below, then click ",
-            "'Start Matching' in the Auto Match tab."
-          ))
+          i18n()$t("Click Next to choose the column that holds the names.")
         )
       )
     })

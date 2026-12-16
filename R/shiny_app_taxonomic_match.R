@@ -1,12 +1,21 @@
 # Main Shiny App for Taxonomic Name Standardization
 #
-# Modular Shiny app that orchestrates all modules for taxonomic name matching
+# Step-by-step app: one step on screen at a time, in the order the work is
+# done. The rules that decide which step may be reached live in
+# taxo_match_wizard.R; this file wires them to the modules.
+#
+# Every step's module stays mounted for the whole session, and only which step
+# is visible changes. Rebuilding a step on each visit would drop what the user
+# had entered in it, so going back to change a setting would cost the review
+# already done.
 
 #' Taxonomic Name Standardization App
 #'
-#' Main Shiny application for standardizing taxonomic names against the backbone database.
-#' This app provides a modern, modular interface for matching species names with
-#' intelligent fuzzy matching and manual review capabilities.
+#' Main Shiny application for standardizing taxonomic names against the
+#' backbone database. The user is taken through the work one step at a time:
+#' load the names, check the name column, check the settings and start the
+#' matching, review the names left unmatched, export, and optionally add
+#' traits.
 #'
 #' @param data Optional data.frame or reactive, pre-loaded data to standardize
 #' @param name_column Optional character, pre-selected column name containing taxa
@@ -54,6 +63,19 @@ app_taxonomic_match <- function(
   # is already covered by the public read-only login.
   allow_offline <- !.is_served()
 
+  # Title and help at the top of a step. Outputs, not static text, so they
+  # follow the language toggle.
+  step_header <- function(step_id) {
+    shiny::div(
+      class = "taxo-step-header",
+      shiny::h3(shiny::textOutput(paste0("step_title_", step_id), inline = TRUE)),
+      shiny::p(
+        class = "taxo-step-help",
+        shiny::textOutput(paste0("step_help_", step_id), inline = TRUE)
+      )
+    )
+  }
+
   # UI
   ui <- shiny::fluidPage(
 
@@ -73,58 +95,63 @@ app_taxonomic_match <- function(
     # Add shinyjs for dynamic show/hide
     shinyjs::useShinyjs(),
 
-    # Custom CSS
     shiny::tags$head(
       shiny::tags$style(shiny::HTML("
-        .sidebar-panel {
-          background-color: #f8f9fa;
-          padding: 15px;
-          border-radius: 5px;
+        .taxo-header h1 { color: #2c3e50; margin: 20px 0 8px 0; }
+        .taxo-subtitle { color: #7f8c8d; font-size: 16px; margin-bottom: 4px; }
+        .taxo-doc-link { font-size: 0.9em; margin-bottom: 18px; }
+
+        /* Step bar: done steps are ticked, the current one is filled, the
+           ones not reached yet are greyed. Only reachable steps react to the
+           pointer, so a click that would do nothing never looks possible. */
+        .taxo-steps {
+          display: flex; list-style: none; padding: 0; margin: 0 0 24px 0;
+          counter-reset: none; gap: 4px;
         }
-        .main-tabs {
-          margin-top: 20px;
+        .taxo-step {
+          flex: 1; display: flex; align-items: center; gap: 8px;
+          padding: 10px 12px; border-bottom: 3px solid #dee2e6;
+          color: #95a5a6; user-select: none;
         }
-        .module-title {
-          color: #2c3e50;
-          border-bottom: 2px solid #3498db;
-          padding-bottom: 10px;
-          margin-bottom: 20px;
+        .taxo-step-marker {
+          display: inline-flex; align-items: center; justify-content: center;
+          width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+          border: 2px solid #ced4da; font-weight: bold; font-size: 0.9em;
         }
-        /* About-this-app disclosure. Deliberately NOT styled as a tinted
-           info banner: that idiom reads as a static notice, so nobody
-           realised the panel could be opened. It is a bordered card with a
-           hover state and a chevron that rotates on open - the widget
-           vocabulary people already know. */
-        .app-intro {
-          margin-bottom: 20px;
-          background: #ffffff;
-          border: 1px solid #d6e4f0;
-          border-radius: 5px;
+        .taxo-step-label { font-weight: 600; }
+        .taxo-step-done { color: #2c7a3f; border-bottom-color: #2c7a3f; }
+        .taxo-step-done .taxo-step-marker {
+          background: #2c7a3f; border-color: #2c7a3f; color: #fff;
         }
-        .app-intro > summary {
-          cursor: pointer;
-          font-weight: bold;
-          color: #2c3e50;
-          padding: 12px 16px;
-          user-select: none;
-          list-style: none;
+        .taxo-step-current { color: #2c3e50; border-bottom-color: #3498db; }
+        .taxo-step-current .taxo-step-marker {
+          background: #3498db; border-color: #3498db; color: #fff;
         }
-        /* Hide the native triangle; the chevron below replaces it. */
-        .app-intro > summary::-webkit-details-marker { display: none; }
-        .app-intro > summary::marker { content: ''; }
-        .app-intro > summary:hover { background: #eaf3fb; }
-        .app-intro[open] > summary {
-          background: #f4f9fd;
-          border-bottom: 1px solid #d6e4f0;
+        .taxo-step-clickable { cursor: pointer; }
+        .taxo-step-clickable:hover { background: #f4f9fd; }
+        .taxo-step-locked { cursor: default; }
+
+        .taxo-step-header h3 { margin-top: 0; color: #2c3e50; }
+        .taxo-step-help { color: #5d6d7e; font-size: 15px; margin-bottom: 20px; }
+
+        .taxo-card {
+          background: #f8f9fa; border: 1px solid #e3e7eb; border-radius: 5px;
+          padding: 15px; margin-bottom: 15px;
         }
-        .app-intro-chevron {
-          display: inline-block;
-          margin-right: 8px;
-          color: #3498db;
-          transition: transform 0.2s ease;
+        .taxo-card h4 { margin-top: 0; }
+        .taxo-summary { background: #ffffff; border-color: #3498db; }
+        .taxo-summary-table td { padding: 3px 14px 3px 0; vertical-align: top; }
+        .taxo-summary-table td:first-child { color: #5d6d7e; white-space: nowrap; }
+
+        /* Back / Next stay in view however long the step is: the review step
+           runs well past one screen. */
+        .taxo-nav {
+          position: sticky; bottom: 0; z-index: 900; background: #ffffff;
+          border-top: 1px solid #dee2e6; margin-top: 25px; padding: 12px 0;
+          display: flex; align-items: center; justify-content: space-between;
+          gap: 15px;
         }
-        .app-intro[open] .app-intro-chevron { transform: rotate(90deg); }
-        .app-intro-body { padding: 12px 16px 14px 16px; }
+        .taxo-nav-hint { color: #856404; text-align: center; flex: 1; }
       "))
     ),
 
@@ -156,113 +183,131 @@ app_taxonomic_match <- function(
         )
       ),
 
-      # Title
       shiny::div(
         class = "container-fluid",
-        shiny::fluidRow(
-          shiny::column(
-            width = 12,
-            shiny::h1(
-              shiny::textOutput("app_title"),
-              style = "color: #2c3e50; margin-top: 20px; margin-bottom: 10px;"
-            ),
-            shiny::p(
-              shiny::textOutput("app_subtitle"),
-              style = "color: #7f8c8d; font-size: 16px; margin-bottom: 15px;"
-            ),
-            shiny::uiOutput("app_intro_ui")
-          )
-        )
-      ),
 
-      # Main layout
-      shiny::fluidRow(
-
-        # Sidebar
-        shiny::column(
-          width = 3,
-          class = "sidebar-panel",
-
-          # Data Input
-          mod_data_input_ui("data_input"),
-          shiny::hr(),
-
-          # Column Selection
-          mod_column_select_ui("column_select"),
-          shiny::hr(),
-
-          # Output Options
-          shiny::uiOutput("name_backbone_ui"),
-
-          # Progress Tracker
-          mod_progress_tracker_ui("progress")
+        # Title
+        shiny::div(
+          class = "taxo-header",
+          shiny::h1(shiny::textOutput("app_title", inline = TRUE)),
+          shiny::p(class = "taxo-subtitle", shiny::textOutput("app_subtitle", inline = TRUE)),
+          shiny::uiOutput("doc_link", class = "taxo-doc-link")
         ),
 
-        # Main panel
-        shiny::column(
-          width = 9,
-          shiny::div(
-            class = "main-tabs",
+        # Where the user stands
+        shiny::uiOutput("step_bar"),
 
-            shiny::tabsetPanel(
-              id = "main_tabs",
-              type = "pills",
+        # One body per step; only the current one is visible.
+        shiny::tabsetPanel(
+          id = "wizard",
+          type = "hidden",
 
-              # Auto Match Tab
-              shiny::tabPanel(
-                title = shiny::textOutput("tab_auto_match", inline = TRUE),
-                value = "auto_match",
-                icon = shiny::icon("magic"),
-                shiny::br(),
-                # What the selected column actually contains, before any run.
-                # A wrong column costs a full matching pass to discover
-                # otherwise, so this sits above the controls, not below.
-                mod_name_preview_ui("name_preview"),
-                mod_auto_matching_ui("auto_match"),
-                # Equivalent R code for the automatic matching, as in the
-                # other apps. Sits under the results it describes.
-                mod_taxo_match_r_code_ui("r_code")
+          shiny::tabPanelBody(
+            "data",
+            step_header("data"),
+            shiny::fluidRow(
+              shiny::column(width = 7, mod_data_input_ui("data_input"))
+            )
+          ),
+
+          shiny::tabPanelBody(
+            "names",
+            step_header("names"),
+            shiny::fluidRow(
+              shiny::column(width = 5, mod_column_select_ui("column_select")),
+              # What the selected column actually contains, before any run.
+              # A wrong column costs a full matching pass to discover
+              # otherwise.
+              shiny::column(width = 7, mod_name_preview_ui("name_preview"))
+            )
+          ),
+
+          shiny::tabPanelBody(
+            "settings",
+            step_header("settings"),
+            shiny::uiOutput("stale_warning"),
+            shiny::fluidRow(
+              shiny::column(
+                width = 6,
+                shiny::div(
+                  class = "taxo-card",
+                  shiny::h4(
+                    shiny::icon("sliders-h"), " ",
+                    shiny::textOutput("settings_heading", inline = TRUE)
+                  ),
+                  shiny::numericInput(
+                    inputId = "min_similarity",
+                    label = shiny::textOutput("min_sim_label", inline = TRUE),
+                    value = .default_min_similarity() * 100,
+                    min = 0,
+                    max = 100,
+                    step = 5
+                  ),
+                  shiny::helpText(shiny::textOutput("min_sim_help", inline = TRUE)),
+                  shiny::uiOutput("name_backbone_ui")
+                )
               ),
-
-              # Review Tab
-              shiny::tabPanel(
-                title = shiny::textOutput("tab_review", inline = TRUE),
-                value = "review",
-                icon = shiny::icon("search"),
-                shiny::br(),
-                mod_name_review_ui("review")
-              ),
-
-              # Export Tab
-              shiny::tabPanel(
-                title = shiny::textOutput("tab_export", inline = TRUE),
-                value = "export",
-                icon = shiny::icon("download"),
-                shiny::br(),
-                mod_results_export_ui("export")
-              ),
-
-              # Traits Enrichment Tab
-              shiny::tabPanel(
-                title = shiny::textOutput("tab_traits", inline = TRUE),
-                value = "traits",
-                icon = shiny::icon("database"),
-                shiny::br(),
-                mod_traits_enrichment_ui("traits")
+              shiny::column(
+                width = 6,
+                # Everything the run is about to use, in one place, next to
+                # the button that starts it.
+                shiny::uiOutput("run_summary"),
+                mod_auto_matching_ui("auto_match")
               )
             )
-          )
-        )
-      ),
+          ),
 
-      # Footer
-      shiny::hr(),
-      shiny::div(
-        style = "text-align: center; color: #7f8c8d; padding: 20px;",
-        shiny::p(
-          shiny::icon("leaf"),
-          shiny::textOutput("footer_text", inline = TRUE),
-          style = "font-size: 14px;"
+          shiny::tabPanelBody(
+            "results",
+            step_header("results"),
+            mod_progress_tracker_ui("progress"),
+            shiny::hr(),
+            mod_name_review_ui("review")
+          ),
+
+          shiny::tabPanelBody(
+            "export",
+            step_header("export"),
+            mod_results_export_ui("export"),
+            shiny::hr(),
+            # Equivalent R code for the matching, beside the results it
+            # produced.
+            mod_taxo_match_r_code_ui("r_code")
+          ),
+
+          shiny::tabPanelBody(
+            "traits",
+            step_header("traits"),
+            mod_traits_enrichment_ui("traits")
+          )
+        ),
+
+        # Back / Next
+        shiny::div(
+          class = "taxo-nav",
+          shiny::actionButton(
+            inputId = "wizard_back",
+            label = shiny::textOutput("wizard_back_label", inline = TRUE),
+            icon = shiny::icon("arrow-left"),
+            class = "btn-default"
+          ),
+          shiny::uiOutput("wizard_hint", class = "taxo-nav-hint"),
+          shiny::actionButton(
+            inputId = "wizard_next",
+            label = shiny::textOutput("wizard_next_label", inline = TRUE),
+            icon = shiny::icon("arrow-right"),
+            class = "btn-primary"
+          )
+        ),
+
+        # Footer
+        shiny::div(
+          style = "text-align: center; color: #7f8c8d; padding: 20px;",
+          shiny::p(
+            shiny::icon("leaf"),
+            shiny::textOutput("footer_text", inline = TRUE),
+            style = "font-size: 14px;"
+          )
         )
       )
     ) # End conditionalPanel for main app
@@ -276,11 +321,10 @@ app_taxonomic_match <- function(
       # Use login module for authentication.
       #
       # `intro` matters because this app is also served standalone at a public
-      # URL, where the login screen is the landing page: everything below -
-      # title, subtitle, "About this app" - sits inside the authenticated
-      # panel and is invisible until someone gets in. Without an intro the
-      # first (and possibly only) thing a visitor reads is the module's
-      # generic header, which advertises forest plot data.
+      # URL, where the login screen is the landing page: everything below sits
+      # inside the authenticated panel and is invisible until someone gets in.
+      # Without an intro the first (and possibly only) thing a visitor reads
+      # is the module's generic header, which advertises forest plot data.
       login_output <- mod_database_login_server(
         "login",
         allow_public = TRUE,
@@ -305,6 +349,13 @@ app_taxonomic_match <- function(
       pool_taxa_reactive <- login_output$pool_taxa
       authenticated_reactive <- login_output$authenticated
       is_offline_reactive <- login_output$is_offline
+
+      # Sync language from login module to app language selector
+      shiny::observe({
+        lang <- login_output$language()
+        shiny::req(lang)
+        shiny::updateRadioButtons(session, "selected_language", selected = lang)
+      })
     } else {
       # Pool provided, mark as authenticated
       pool_taxa_reactive <- shiny::reactive(pool_taxa)
@@ -316,13 +367,6 @@ app_taxonomic_match <- function(
       .db_env$pool_taxa <- pool_taxa
       # Note: Pool cleanup is handled by cleanup_connections() below
     }
-
-    # Sync language from login module to app language selector
-    shiny::observe({
-      lang <- login_output$language()
-      shiny::req(lang)
-      shiny::updateSelectInput(session, "selected_language", selected = lang)
-    })
 
     # On session end: locally, free connections and quit R when the browser
     # closes. When served (SSP Cloud / shiny-server) a single process handles
@@ -347,11 +391,6 @@ app_taxonomic_match <- function(
     })
     shiny::outputOptions(output, "authenticated", suspendWhenHidden = FALSE)
 
-    # Reactive values for module initialization
-    rv <- shiny::reactiveValues(
-      modules_initialized = FALSE
-    )
-
     # Cached backbone is loaded once for offline mode and passed down to
     # modules that would otherwise hit the DB (review, fuzzy suggestions).
     # In online mode this stays NULL — modules use their normal SQL paths.
@@ -372,18 +411,16 @@ app_taxonomic_match <- function(
       translator
     })
 
-    # Current language reactive (for modules still using old system)
-    current_language <- shiny::reactive({
-      input$selected_language
-    })
+    # ------------------------------------------------------------------------
+    # Static texts
+    # ------------------------------------------------------------------------
 
-    # App title and subtitle
     output$app_title <- shiny::renderText({
       i18n()$t("Taxonomic Name Standardization for Tropical African Plants")
     })
 
     # Says what the app does rather than restating the title: the two tasks,
-    # in one sentence. "About this app" below expands each into steps.
+    # in one sentence.
     output$app_subtitle <- shiny::renderText({
       i18n()$t(paste0(
         "This application performs two sequential tasks: (1) semi-automatically standardize ",
@@ -392,24 +429,26 @@ app_taxonomic_match <- function(
       ))
     })
 
-    # Tab labels (need to be reactive for language switching)
-    output$tab_auto_match <- shiny::renderText({
-      i18n()$t("Auto Match")
+    output$doc_link <- shiny::renderUI({
+      shiny::tagList(
+        shiny::icon("book"), " ",
+        i18n()$t("Full documentation:"), " ",
+        shiny::tags$a(
+          # Straight to this app's own vignette rather than the site root, and
+          # to the copy in the language the interface is already in - the two
+          # exist as separate pkgdown articles.
+          href = if (identical(input$selected_language %||% language, "en")) {
+            "https://umr-amap.github.io/cafriplotsR/articles/taxonomic-app.html"
+          } else {
+            "https://umr-amap.github.io/cafriplotsR/articles/taxonomic-app-fr.html"
+          },
+          target = "_blank",
+          rel = "noopener noreferrer",
+          i18n()$t("Using the Taxonomic Name Standardization App")
+        )
+      )
     })
 
-    output$tab_review <- shiny::renderText({
-      i18n()$t("Review")
-    })
-
-    output$tab_export <- shiny::renderText({
-      i18n()$t("Export")
-    })
-
-    output$tab_traits <- shiny::renderText({
-      i18n()$t("Enrich with Traits")
-    })
-
-    # Footer text
     output$footer_text <- shiny::renderText({
       paste(
         i18n()$t("Taxonomic Name Standardization Tool"),
@@ -418,105 +457,155 @@ app_taxonomic_match <- function(
       )
     })
 
+    # Title and help of every step, including the traits step even when it is
+    # not offered: its body exists either way.
+    all_steps <- .taxo_wizard_steps()
+    for (sid in all_steps$id) {
+      local({
+        step_id <- sid
+        output[[paste0("step_title_", step_id)]] <- shiny::renderText({
+          i18n()$t(all_steps$title[all_steps$id == step_id])
+        })
+        output[[paste0("step_help_", step_id)]] <- shiny::renderText({
+          i18n()$t(all_steps$help[all_steps$id == step_id])
+        })
+      })
+    }
 
-    # App intro (collapsible section below the subtitle)
-    output$app_intro_ui <- shiny::renderUI({
-      shiny::tags$details(
-        class = "app-intro",
-        # Open on arrival. This panel is the only place the app explains its
-        # own workflow, so starting collapsed hid it from exactly the
-        # first-time visitor it was written for. Collapsing is one click.
-        open = NA,
-        shiny::tags$summary(
-          shiny::icon("chevron-right", class = "app-intro-chevron"),
-          i18n()$t("About this app")
+    output$wizard_back_label <- shiny::renderText(i18n()$t("Back"))
+    output$wizard_next_label <- shiny::renderText(i18n()$t("Next"))
+
+    output$settings_heading <- shiny::renderText(i18n()$t("Matching settings"))
+    output$min_sim_label <- shiny::renderText({
+      i18n()$t("Minimum similarity (%):")
+    })
+    output$min_sim_help <- shiny::renderText({
+      i18n()$t("Minimum similarity percentage for fuzzy matching. Names with similarity below this threshold will not be matched. Higher values = more strict matching (fewer but more accurate matches).")
+    })
+
+    # ------------------------------------------------------------------------
+    # Settings owned by the app
+    # ------------------------------------------------------------------------
+    # The threshold and the output backbone used to sit with the module that
+    # uses them (threshold) or in the sidebar (backbone), and were easy to
+    # miss. Both now live on the settings step, next to the Start button.
+
+    min_similarity <- shiny::reactive(
+      .taxo_threshold_from_percent(input$min_similarity)
+    )
+    name_backbone <- shiny::reactive(input$name_backbone %||% "internal")
+
+    # Backbones this database offers as a source of names, code -> full name.
+    # Empty when offline: without a connection there are no backbone links to
+    # follow, whichever one was picked.
+    name_backbone_choices <- shiny::reactive({
+      shiny::req(authenticated_reactive())
+      if (isTRUE(is_offline_reactive())) return(character(0))
+      tryCatch({
+        bb <- list_backbones(call.mydb.taxa(), name_sources_only = TRUE)
+        if (is.null(bb) || nrow(bb) == 0) return(character(0))
+        stats::setNames(bb$code, bb$name)
+      }, error = function(e) {
+        character(0)
+      })
+    })
+
+    # Absent when this database offers no backbone beyond the internal one,
+    # which leaves nothing to choose between.
+    output$name_backbone_ui <- shiny::renderUI({
+      choices <- name_backbone_choices()
+      if (length(choices) == 0) return(NULL)
+
+      shiny::tagList(
+        shiny::selectInput(
+          inputId  = "name_backbone",
+          label    = i18n()$t("Names in the output"),
+          choices  = c(
+            stats::setNames("internal", i18n()$t("Internal backbone")),
+            choices
+          ),
+          # Kept across a language switch, which re-renders the menu
+          selected = shiny::isolate(input$name_backbone) %||% "internal"
         ),
-        shiny::tags$div(
-          class = "app-intro-body",
-          shiny::tags$p(
-            style = "margin: 0 0 10px 0;",
-            i18n()$t(paste0(
-              "Names are checked against the taxonomic backbone maintained with this package. ",
-              "The steps below follow the order you will work through them."
-            ))
-          ),
-          shiny::tags$ul(
-            style = "margin:0; padding-left:20px; line-height:1.7;",
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Data input:")), " ",
-              i18n()$t(paste0(
-                "Import an Excel file or copy-paste a list of names to standardize."
-              ))
-            ),
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Column selection:")), " ",
-              i18n()$t(paste0(
-                "Select the column(s) containing the taxonomic information: a single column ",
-                "or multiple columns (e.g. genus and specific epithet separately)."
-              ))
-            ),
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Automatic matching:")), " ",
-              i18n()$t(paste0(
-                "Names are checked automatically against the backbone. Exact matches are found first; ",
-                "fuzzy matching then handles misspellings. Synonyms are resolved to accepted names. ",
-                "Progress is saved and can be resumed if the session is interrupted."
-              ))
-            ),
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Similarity threshold:")), " ",
-              i18n()$t(paste0(
-                "Controls how strict the automatic matching is. A higher value reduces false matches ",
-                "but leaves more names for manual review; a lower value increases automatic matching ",
-                "but raises the risk of errors."
-              ))
-            ),
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Manual review:")), " ",
-              i18n()$t(paste0(
-                "Unmatched names are reviewed one by one. The app proposes ranked suggestions and ",
-                "allows free search in the backbone. Match quality is shown as a percentage ",
-                "(green >= 90 %, blue >= 70 %). Note: when the genus is recognised, fuzzy ",
-                "matching is restricted to species within that genus."
-              ))
-            ),
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Export:")), " ",
-              i18n()$t(paste0(
-                "Download the standardized table as Excel, CSV or RDS. Your original columns are ",
-                "kept. The name to use is in the corrected_name column (accepted name, synonyms ",
-                "resolved); the other added columns are described one by one on the Export tab."
-              ))
-            ),
-            shiny::tags$li(
-              shiny::tags$strong(i18n()$t("Traits enrichment:")), " ",
-              i18n()$t(paste0(
-                "Once names are standardised, the Traits tab retrieves available measurements for each ",
-                "matched taxon. Numeric traits are reported as mean, sd and n; categorical traits as ",
-                "the most frequent value or all values combined."
-              ))
-            )
-          ),
-          shiny::tags$p(
-            style = "margin: 12px 0 0 0; font-size: 0.9em;",
-            i18n()$t("Full documentation:"), " ",
-            shiny::tags$a(
-              # Straight to this app's own vignette rather than the site
-              # root, and to the copy in the language the interface is
-              # already in - the two exist as separate pkgdown articles.
-              href = if (identical(input$selected_language %||% language, "en")) {
-                "https://umr-amap.github.io/cafriplotsR/articles/taxonomic-app.html"
-              } else {
-                "https://umr-amap.github.io/cafriplotsR/articles/taxonomic-app-fr.html"
-              },
-              target = "_blank",
-              rel = "noopener noreferrer",
-              i18n()$t("Using the Taxonomic Name Standardization App")
-            )
-          )
-        )
+        shiny::helpText(
+          i18n()$t(paste0(
+            "By default, names are standardized against the internal taxonomic backbone. ",
+            "Choose another reference to have the standardized name replaced by that ",
+            "reference's accepted name wherever the taxon is linked to it. Taxa absent from ",
+            "the chosen reference keep their internal backbone name."
+          ))
+        ),
+        shiny::uiOutput("name_backbone_citation")
       )
     })
+
+    # What to cite once a reference other than the internal backbone is
+    # chosen. The package states this on the console the first time a
+    # backbone is read, which in a hosted app reaches the server log and
+    # nobody else, so the app has to say it where the choice is made. Its own
+    # output rather than part of the block above, so switching reference does
+    # not rebuild - and reset - the menu.
+    output$name_backbone_citation <- shiny::renderUI({
+      chosen <- name_backbone()
+      if (identical(chosen, "internal")) return(NULL)
+
+      lang <- if (identical(input$selected_language %||% language, "fr")) {
+        "fr"
+      } else {
+        "en"
+      }
+      ref <- tryCatch(
+        backbone_reference(chosen, call.mydb.taxa(), language = lang),
+        error = function(e) NULL
+      )
+      # a citation is a courtesy: it never blocks the choice it describes
+      if (is.null(ref) || nrow(ref) == 0 || is.na(ref$citation[1])) {
+        return(NULL)
+      }
+
+      shiny::div(
+        class = "alert alert-info",
+        style = "padding: 8px 10px; margin-top: 8px; font-size: 0.85em;",
+        shiny::tags$strong(
+          shiny::icon("quote-left"), " ",
+          i18n()$t("Please cite this reference")
+        ),
+        shiny::tags$p(
+          style = "margin: 6px 0 0 0;",
+          ref$citation[1]
+        ),
+        if (!is.na(ref$homepage[1]) && nzchar(ref$homepage[1])) {
+          shiny::tags$p(
+            style = "margin: 6px 0 0 0;",
+            shiny::tags$a(
+              href = ref$homepage[1],
+              target = "_blank",
+              rel = "noopener noreferrer",
+              ref$homepage[1]
+            )
+          )
+        }
+      )
+    })
+
+    # ------------------------------------------------------------------------
+    # Modules
+    # ------------------------------------------------------------------------
+
+    rv <- shiny::reactiveValues(
+      modules_initialized = FALSE,
+      step = 1L,       # index of the step shown
+      furthest = 1L,   # furthest step visited since the data last changed
+      preload_done = FALSE
+    )
+
+    # Module return values, filled once the modules start. A plain
+    # environment: the reactives read from it take their dependency from
+    # rv$modules_initialized, which flips once everything is in place.
+    mods <- new.env(parent = emptyenv())
+
+    # Set by the matching module while a run is in progress
+    matching_running <- shiny::reactiveVal(FALSE)
 
     # Only initialize modules after authentication (runs once)
     shiny::observe({
@@ -525,116 +614,15 @@ app_taxonomic_match <- function(
 
       cli::cli_alert_info("Initializing app modules...")
 
-      # Backbones this database offers as a source of names, code -> full
-      # name. Skipped entirely when offline: without a connection there are no
-      # backbone links to follow, whichever one was picked.
-      name_backbone_choices <- shiny::reactive({
-        if (isTRUE(is_offline_reactive())) return(character(0))
-        tryCatch({
-          bb <- list_backbones(call.mydb.taxa(), name_sources_only = TRUE)
-          if (is.null(bb) || nrow(bb) == 0) return(character(0))
-          stats::setNames(bb$code, bb$name)
-        }, error = function(e) {
-          character(0)
-        })
-      })
-
-      # Render the output-names option in the sidebar. Absent when this
-      # database offers no backbone beyond the internal one, which leaves
-      # nothing to choose between.
-      output$name_backbone_ui <- shiny::renderUI({
-        choices <- name_backbone_choices()
-        if (length(choices) == 0) return(NULL)
-
-        shiny::tagList(
-          shiny::h5(
-            shiny::icon("globe"),
-            i18n()$t("Output options"),
-            style = "margin-bottom: 6px;"
-          ),
-          shiny::selectInput(
-            inputId  = "name_backbone",
-            label    = i18n()$t("Names in the output"),
-            choices  = c(
-              stats::setNames("internal", i18n()$t("Internal backbone")),
-              choices
-            ),
-            selected = "internal"
-          ),
-          shiny::helpText(
-            i18n()$t(paste0(
-              "By default, names are standardized against the internal taxonomic backbone. ",
-              "Choose another reference to have the standardized name replaced by that ",
-              "reference's accepted name wherever the taxon is linked to it. Taxa absent from ",
-              "the chosen reference keep their internal backbone name."
-            )),
-            style = "margin-top: -6px; font-size: 0.85em;"
-          ),
-          shiny::uiOutput("name_backbone_citation"),
-          shiny::hr()
-        )
-      })
-
-      # What to cite once a reference other than the internal backbone is
-      # chosen. The package states this on the console the first time a
-      # backbone is read, which in a hosted app reaches the server log and
-      # nobody else, so the app has to say it where the choice is made. Its own
-      # output rather than part of the block above, so switching reference does
-      # not rebuild - and reset - the menu.
-      output$name_backbone_citation <- shiny::renderUI({
-        chosen <- input$name_backbone %||% "internal"
-        if (identical(chosen, "internal")) return(NULL)
-
-        lang <- if (identical(input$selected_language %||% language, "fr")) {
-          "fr"
-        } else {
-          "en"
-        }
-        ref <- tryCatch(
-          backbone_reference(chosen, call.mydb.taxa(), language = lang),
-          error = function(e) NULL
-        )
-        # a citation is a courtesy: it never blocks the choice it describes
-        if (is.null(ref) || nrow(ref) == 0 || is.na(ref$citation[1])) {
-          return(NULL)
-        }
-
-        shiny::div(
-          class = "alert alert-info",
-          style = "padding: 8px 10px; margin-top: 8px; font-size: 0.85em;",
-          shiny::tags$strong(
-            shiny::icon("quote-left"), " ",
-            i18n()$t("Please cite this reference")
-          ),
-          shiny::tags$p(
-            style = "margin: 6px 0 0 0;",
-            ref$citation[1]
-          ),
-          if (!is.na(ref$homepage[1]) && nzchar(ref$homepage[1])) {
-            shiny::tags$p(
-              style = "margin: 6px 0 0 0;",
-              shiny::tags$a(
-                href = ref$homepage[1],
-                target = "_blank",
-                rel = "noopener noreferrer",
-                ref$homepage[1]
-              )
-            )
-          }
-        )
-      })
-
-      # Data input module
-      user_data <- mod_data_input_server(
+      mods$user_data <- mod_data_input_server(
         "data_input",
         provided_data = data,
         i18n = i18n
       )
 
-      # Column selection module
-      column_info <- mod_column_select_server(
+      mods$column_info <- mod_column_select_server(
         "column_select",
-        data = user_data,
+        data = mods$user_data,
         initial_column = name_column,
         i18n = i18n
       )
@@ -643,23 +631,22 @@ app_taxonomic_match <- function(
       # reactives as the matching module, so what it shows is what will run.
       mod_name_preview_server(
         "name_preview",
-        data = shiny::reactive(column_info()$data),
-        column_name = shiny::reactive(column_info()$column),
+        data = shiny::reactive(mods$column_info()$data),
+        column_name = shiny::reactive(mods$column_info()$column),
         i18n = i18n
       )
 
-      # Auto matching module
       # Use data from column_info (may be modified with combined column)
-      name_backbone <- shiny::reactive(input$name_backbone %||% "internal")
-
-      match_results <- mod_auto_matching_server(
+      mods$match_results <- mod_auto_matching_server(
         "auto_match",
-        data = shiny::reactive(column_info()$data),
-        column_name = shiny::reactive(column_info()$column),
-        include_authors = shiny::reactive(column_info()$include_authors),
+        data = shiny::reactive(mods$column_info()$data),
+        column_name = shiny::reactive(mods$column_info()$column),
+        include_authors = shiny::reactive(mods$column_info()$include_authors),
         i18n = i18n,
         name_backbone = name_backbone,
-        is_offline = is_offline_reactive
+        is_offline = is_offline_reactive,
+        min_similarity = min_similarity,
+        running = matching_running
       )
 
       # Equivalent R code for the automatic matching. Driven by the
@@ -667,70 +654,265 @@ app_taxonomic_match <- function(
       # always reflects the settings that run actually used.
       mod_taxo_match_r_code_server(
         "r_code",
-        match_results = match_results,
-        column_info   = column_info,
+        match_results = mods$match_results,
+        column_info   = mods$column_info,
         name_backbone = name_backbone,
         is_offline    = is_offline_reactive,
         i18n          = i18n
       )
 
       # Manual review module — pass cached backbone for offline custom search
-      reviewed_results <- mod_name_review_server(
+      mods$reviewed_results <- mod_name_review_server(
         "review",
-        match_results = match_results,
+        match_results = mods$match_results,
         mode = mode,
         max_suggestions = max_suggestions,
         # Starting point for the suggestions slider only; the same default the
-        # Auto Match field starts from, so the two tabs agree until the user
-        # moves one of them.
+        # threshold field starts from, so the two agree until the user moves
+        # one of them.
         min_similarity = .default_min_similarity(),
         i18n = i18n,
         backbone = app_backbone
       )
 
-      # Progress tracker module (uses reviewed_results to include manual reviews)
+      # Progress tracker (uses reviewed_results to include manual reviews)
       mod_progress_tracker_server(
         "progress",
-        match_results = reviewed_results,
+        match_results = mods$reviewed_results,
         i18n = i18n
       )
 
       # Results export module (use reviewed results instead of just matched results)
       mod_results_export_server(
         "export",
-        results = reviewed_results,
+        results = mods$reviewed_results,
         # Post-selection data: carries the `_input` renames applied to columns
         # that clash with the matching output, so the drop below matches.
-        original_data = shiny::reactive(column_info()$data),
+        original_data = shiny::reactive(mods$column_info()$data),
         i18n = i18n,
         # So the export can say what the names have to be cited as
         name_backbone = name_backbone,
         language = shiny::reactive(input$selected_language %||% language)
       )
 
-      # Traits enrichment module
       mod_traits_enrichment_server(
         "traits",
-        results = reviewed_results,
-        column_name = shiny::reactive(column_info()$column),
+        results = mods$reviewed_results,
+        column_name = shiny::reactive(mods$column_info()$column),
         i18n = i18n
       )
 
-      # Mark modules as initialized
+      # New data: the names step has to be seen again before anything after
+      # it. Data handed in from R skips the data step instead, since there is
+      # nothing to load. Not ignoreInit: the data module may already hold
+      # data handed in from R by the time this first looks, and ignoring that
+      # first value would skip the jump. ignoreNULL covers the empty start.
+      shiny::observeEvent(mods$user_data(), {
+        if (!rv$preload_done && !is.null(data)) {
+          rv$preload_done <- TRUE
+          show_step(2L)
+        } else {
+          rv$furthest <- rv$step
+        }
+      })
+
+      # A finished run moves on to its results. Only from the settings step:
+      # anything else would yank a user who went back to look at something.
+      # Before any run the reactive stops at req(), so this does not fire.
+      shiny::observeEvent(mods$match_results(), {
+        if (identical(rv$step, 3L)) go_to(4L)
+      })
+
       rv$modules_initialized <- TRUE
       cli::cli_alert_success("All modules initialized successfully!")
-    })  # Close the observe block for module initialization
+    })
 
-    # Offline mode: hide tabs that require live DB access (Traits enrichment).
-    # The output-names option in the sidebar is already conditional on
-    # list_backbones(), which returns nothing without a DB, so it self-hides.
-    shiny::observe({
-      shiny::req(authenticated_reactive() == TRUE)
-      if (isTRUE(is_offline_reactive())) {
-        shiny::hideTab("main_tabs", "traits")
+    # ------------------------------------------------------------------------
+    # Navigation
+    # ------------------------------------------------------------------------
+
+    steps <- shiny::reactive({
+      .taxo_wizard_steps(offline = isTRUE(is_offline_reactive()))
+    })
+
+    # Errors from req() inside a module reactive mean "not ready", which is
+    # what the gates below need to know - not a reason to stop.
+    safely <- function(r) tryCatch(r(), error = function(e) NULL)
+
+    wizard_state <- shiny::reactive({
+      shiny::req(rv$modules_initialized)
+
+      d <- mods$user_data()
+      has_data <- !is.null(d) && nrow(d) > 0
+
+      ci <- if (has_data) safely(mods$column_info)
+      names_ok <- !is.null(ci) && .taxo_n_names_to_match(ci$data, ci$column) > 0
+
+      res <- if (names_ok) safely(mods$match_results)
+      stale <- !is.null(res) && .taxo_results_stale(
+        res$params,
+        list(
+          column = ci$column,
+          include_authors = ci$include_authors,
+          min_similarity = min_similarity(),
+          name_backbone = name_backbone()
+        )
+      )
+
+      list(
+        has_data = has_data,
+        names_ok = names_ok,
+        results_ok = !is.null(res) && !stale,
+        running = isTRUE(matching_running()),
+        stale = stale
+      )
+    })
+
+    reachable <- shiny::reactive({
+      .taxo_wizard_reachable(wizard_state(), nrow(steps()))
+    })
+
+    show_step <- function(k) {
+      rv$step <- k
+      rv$furthest <- max(rv$furthest, k)
+      shiny::updateTabsetPanel(session, "wizard", selected = steps()$id[k])
+      shinyjs::runjs("window.scrollTo(0, 0);")
+    }
+
+    # Move to step k if the current state allows it
+    go_to <- function(k) {
+      k <- as.integer(k)
+      if (length(k) != 1L || is.na(k) || k < 1L || k > nrow(steps())) return()
+      if (k > reachable()) return()
+      show_step(k)
+    }
+
+    shiny::observeEvent(input$wizard_next, {
+      st <- wizard_state()
+      sid <- steps()$id[rv$step]
+      if (is.null(.taxo_wizard_next_block(sid, st))) go_to(rv$step + 1L)
+    })
+
+    shiny::observeEvent(input$wizard_back, {
+      if (!isTRUE(matching_running())) go_to(rv$step - 1L)
+    })
+
+    shiny::observeEvent(input$wizard_goto, {
+      k <- as.integer(input$wizard_goto)
+      if (isTRUE(matching_running())) return()
+      if (k <= min(rv$furthest, reachable())) go_to(k)
+    })
+
+    output$step_bar <- shiny::renderUI({
+      st <- steps()
+      labels <- vapply(st$label, function(l) i18n()$t(l), character(1),
+                       USE.NAMES = FALSE)
+      # While a run is going, the user stays on the settings step: leaving it
+      # to change the data would discard the run's input mid-way.
+      clickable <- if (isTRUE(wizard_state()$running)) {
+        0L
       } else {
-        shiny::showTab("main_tabs", "traits")
+        min(rv$furthest, reachable())
       }
+      .taxo_wizard_step_bar(labels, rv$step, clickable)
+    })
+
+    # Buttons follow the state: Next only when this step is done, Back unless
+    # a run is in progress, no Next on the last step.
+    shiny::observe({
+      st <- wizard_state()
+      k <- rv$step
+      n <- nrow(steps())
+      block <- .taxo_wizard_next_block(steps()$id[k], st)
+
+      shinyjs::toggle("wizard_next", condition = k < n)
+      shinyjs::toggleState("wizard_next", condition = is.null(block))
+      shinyjs::toggleState("wizard_back", condition = k > 1L && !st$running)
+      # Settings stay as they are while a run uses them
+      shinyjs::toggleState("min_similarity", condition = !st$running)
+      shinyjs::toggleState("name_backbone", condition = !st$running)
+    })
+
+    # Why Next is greyed out, or - on the review step - what moving on means
+    output$wizard_hint <- shiny::renderUI({
+      st <- wizard_state()
+      sid <- steps()$id[rv$step]
+      block <- .taxo_wizard_next_block(sid, st)
+
+      if (!is.null(block)) {
+        return(shiny::tagList(shiny::icon("info-circle"), " ", i18n()$t(block)))
+      }
+
+      if (identical(sid, "results")) {
+        n_left <- safely(mods$reviewed_results)$stats$n_unmatched %||% 0L
+        if (n_left > 0) {
+          return(shiny::tagList(
+            shiny::icon("info-circle"), " ",
+            sprintf(
+              i18n()$t("%d name(s) not reviewed: they will be exported without a match."),
+              n_left
+            )
+          ))
+        }
+      }
+      NULL
+    })
+
+    # Results computed with settings changed since: say so where the
+    # settings are.
+    output$stale_warning <- shiny::renderUI({
+      if (!isTRUE(wizard_state()$stale)) return(NULL)
+      shiny::div(
+        class = "alert alert-warning",
+        shiny::icon("exclamation-triangle"), " ",
+        i18n()$t("The settings changed since the last run: start the matching again.")
+      )
+    })
+
+    # What the run is about to use, read back in one place before Start.
+    output$run_summary <- shiny::renderUI({
+      shiny::req(rv$modules_initialized)
+      ci <- safely(mods$column_info)
+      shiny::req(ci)
+
+      column_txt <- if (identical(ci$mode, "multiple")) {
+        parts <- c(ci$genus_column, ci$species_column, ci$family_column)
+        paste(parts[nzchar(parts)], collapse = " + ")
+      } else {
+        ci$column
+      }
+
+      chosen <- name_backbone()
+      backbone_txt <- if (identical(chosen, "internal")) {
+        i18n()$t("Internal backbone")
+      } else {
+        choices <- name_backbone_choices()
+        names(choices)[choices == chosen][1] %||% chosen
+      }
+
+      row <- function(label, value) {
+        shiny::tags$tr(shiny::tags$td(i18n()$t(label)), shiny::tags$td(shiny::strong(value)))
+      }
+
+      shiny::div(
+        class = "taxo-card taxo-summary",
+        shiny::h4(shiny::icon("clipboard-check"), " ", i18n()$t("Ready to run")),
+        shiny::tags$table(
+          class = "taxo-summary-table",
+          row("Unique names to match:", format(
+            .taxo_n_names_to_match(ci$data, ci$column), big.mark = " "
+          )),
+          row("Rows:", format(nrow(ci$data), big.mark = " ")),
+          row("Name column:", column_txt),
+          row("Author names:", if (isTRUE(ci$include_authors)) {
+            i18n()$t("used for matching")
+          } else {
+            i18n()$t("ignored")
+          }),
+          row("Similarity threshold:", paste0(round(min_similarity() * 100), " %")),
+          row("Names in the output:", backbone_txt)
+        )
+      )
     })
   }
 

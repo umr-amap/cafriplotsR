@@ -12096,6 +12096,142 @@
     {
       "en": "Please validate taxonomic matches first.",
       "fr": "Veuillez d'abord valider les liens."
+    },
+    {
+      "en": "Data",
+      "fr": "Données"
+    },
+    {
+      "en": "Names",
+      "fr": "Noms"
+    },
+    {
+      "en": "Settings",
+      "fr": "Paramètres"
+    },
+    {
+      "en": "Load your names",
+      "fr": "Chargez vos noms"
+    },
+    {
+      "en": "Check the names to match",
+      "fr": "Vérifiez les noms à apparier"
+    },
+    {
+      "en": "Settings and matching",
+      "fr": "Paramètres et appariement"
+    },
+    {
+      "en": "Results and review",
+      "fr": "Résultats et révision"
+    },
+    {
+      "en": "Download the results",
+      "fr": "Téléchargez les résultats"
+    },
+    {
+      "en": "Add traits (optional)",
+      "fr": "Ajouter des traits (facultatif)"
+    },
+    {
+      "en": "Upload an Excel or CSV file, or paste a list of names. Nothing is matched yet: you will check the column and the settings first.",
+      "fr": "Importez un fichier Excel ou CSV, ou collez une liste de noms. Rien n'est encore apparié : vous vérifierez d'abord la colonne et les paramètres."
+    },
+    {
+      "en": "Choose the column that holds the taxon names, or the genus and epithet columns if they are separate. The preview shows exactly what will be looked up.",
+      "fr": "Choisissez la colonne qui contient les noms de taxons, ou les colonnes du genre et de l'épithète si elles sont séparées. L'aperçu montre exactement ce qui sera recherché."
+    },
+    {
+      "en": "These settings decide which names are matched automatically and which names appear in the output. Check them, then start the matching. Changing them afterwards means running it again.",
+      "fr": "Ces paramètres déterminent quels noms sont appariés automatiquement et quels noms figurent dans les résultats. Vérifiez-les, puis lancez l'appariement. Les modifier ensuite oblige à le relancer."
+    },
+    {
+      "en": "Names left unmatched can be reviewed one by one, with suggestions. Reviewing is optional: you can continue and export them unmatched.",
+      "fr": "Les noms restés non appariés peuvent être révisés un par un, avec des suggestions. La révision est facultative : vous pouvez continuer et les exporter non appariés."
+    },
+    {
+      "en": "Download the standardized table. Your original columns are kept; the name to use is in the corrected_name column.",
+      "fr": "Téléchargez le tableau standardisé. Vos colonnes d'origine sont conservées ; le nom à utiliser se trouve dans la colonne corrected_name."
+    },
+    {
+      "en": "Retrieve the trait measurements available in the database for each matched taxon.",
+      "fr": "Récupérez les mesures de traits disponibles dans la base de données pour chaque taxon apparié."
+    },
+    {
+      "en": "Load a file or paste names to continue.",
+      "fr": "Chargez un fichier ou collez des noms pour continuer."
+    },
+    {
+      "en": "Choose the column holding the names to continue.",
+      "fr": "Choisissez la colonne contenant les noms pour continuer."
+    },
+    {
+      "en": "Wait for the matching to finish.",
+      "fr": "Attendez la fin de l'appariement."
+    },
+    {
+      "en": "The settings changed since the last run: start the matching again.",
+      "fr": "Les paramètres ont changé depuis le dernier appariement : relancez-le."
+    },
+    {
+      "en": "Start the matching to continue.",
+      "fr": "Lancez l'appariement pour continuer."
+    },
+    {
+      "en": "%d name(s) not reviewed: they will be exported without a match.",
+      "fr": "%d nom(s) non révisé(s) : ils seront exportés sans correspondance."
+    },
+    {
+      "en": "Matching settings",
+      "fr": "Paramètres d'appariement"
+    },
+    {
+      "en": "Ready to run",
+      "fr": "Prêt à lancer"
+    },
+    {
+      "en": "Unique names to match:",
+      "fr": "Noms uniques à apparier :"
+    },
+    {
+      "en": "Rows:",
+      "fr": "Lignes :"
+    },
+    {
+      "en": "Name column:",
+      "fr": "Colonne des noms :"
+    },
+    {
+      "en": "Author names:",
+      "fr": "Noms d'auteurs :"
+    },
+    {
+      "en": "used for matching",
+      "fr": "utilisés pour l'appariement"
+    },
+    {
+      "en": "ignored",
+      "fr": "ignorés"
+    },
+    {
+      "en": "Names in the output:",
+      "fr": "Noms dans les résultats :"
+    },
+    {
+      "en": "Click Next to review the unmatched names.",
+      "fr": "Cliquez sur Suivant pour réviser les noms non appariés."
+    },
+    {
+      "en": "Click Next to choose the column that holds the names.",
+      "fr": "Cliquez sur Suivant pour choisir la colonne qui contient les noms."
+    },
+    {
+      "en": "No names require manual review. Click Next to download the results.",
+      "fr": "Aucun nom ne nécessite de révision manuelle. Cliquez sur Suivant pour télécharger les résultats."
+    },
+    {
+      "en": "Review complete! Click Next to download the results.",
+      "fr": "Révision terminée ! Cliquez sur Suivant pour télécharger les résultats."
     }
   ]
 }

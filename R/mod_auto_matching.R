@@ -245,6 +245,10 @@
 
 #' Auto Matching Module - UI
 #'
+#' The Start button, the progress of a run and the summary of its result. The
+#' settings the run uses (similarity threshold, output backbone) are not here:
+#' the app sets them on the same step, above this module, and passes them in.
+#'
 #' @param id Character, module ID
 #'
 #' @return Shiny UI element
@@ -254,30 +258,7 @@ mod_auto_matching_ui <- function(id) {
   ns <- shiny::NS(id)
 
   shiny::tagList(
-    shiny::h3(shiny::textOutput(ns("title"))),
-
-    shiny::fluidRow(
-      shiny::column(
-        width = 6,
-        shiny::numericInput(
-          inputId = ns("min_similarity"),
-          label = shiny::textOutput(ns("min_sim_label")),
-          value = .default_min_similarity() * 100,
-          min = 0,
-          max = 100,
-          step = 5
-        ),
-        shiny::helpText(shiny::textOutput(ns("min_sim_help")))
-      ),
-      shiny::column(
-        width = 6,
-        shiny::br(),
-        shiny::uiOutput(ns("start_button"))
-      )
-    ),
-
-    shiny::hr(),
-
+    shiny::uiOutput(ns("start_button")),
     shiny::uiOutput(ns("matching_status")),
     shiny::uiOutput(ns("matching_summary"))
   )
@@ -294,6 +275,13 @@ mod_auto_matching_ui <- function(id) {
 #' @param name_backbone Reactive returning the code of the backbone whose
 #'   names should appear in the output, or \code{"internal"} (the default) to
 #'   keep the internal ones. See \code{list_backbones()}.
+#' @param is_offline Reactive logical, TRUE when working from the backbone
+#'   cache without a database connection.
+#' @param min_similarity Reactive returning the similarity threshold for fuzzy
+#'   matching, as a proportion in 0-1.
+#' @param running Optional \code{shiny::reactiveVal()}, set to TRUE while a run
+#'   is in progress and FALSE otherwise, so the app can hold navigation still
+#'   during a run.
 #'
 #' @return Reactive list containing:
 #'   \itemize{
@@ -308,13 +296,21 @@ mod_auto_matching_ui <- function(id) {
 mod_auto_matching_server <- function(id, data, column_name, include_authors,
                                      i18n,
                                      name_backbone = NULL,
-                                     is_offline = shiny::reactive(FALSE)) {
+                                     is_offline = shiny::reactive(FALSE),
+                                     min_similarity = shiny::reactive(
+                                       .default_min_similarity()
+                                     ),
+                                     running = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
 
     # Reactive values
     matched_data        <- shiny::reactiveVal(NULL)
     match_stats         <- shiny::reactiveVal(NULL)
     matching_in_progress <- shiny::reactiveVal(FALSE)
+
+    if (!is.null(running)) {
+      shiny::observe(running(isTRUE(matching_in_progress())))
+    }
 
     # Settings actually used by the last run — captured here rather than read
     # back from the inputs, which the user may have changed since. Consumed by
@@ -596,20 +592,6 @@ mod_auto_matching_server <- function(id, data, column_name, include_authors,
       run_params(NULL)
     })
 
-    # Module title
-    output$title <- shiny::renderText({
-      i18n()$t("Automatic Matching")
-    })
-
-    # Labels
-    output$min_sim_label <- shiny::renderText({
-      i18n()$t("Minimum similarity (%):")
-    })
-
-    output$min_sim_help <- shiny::renderText({
-      i18n()$t("Minimum similarity percentage for fuzzy matching. Names with similarity below this threshold will not be matched. Higher values = more strict matching (fewer but more accurate matches).")
-    })
-
     # Start button
     output$start_button <- shiny::renderUI({
       ns <- session$ns
@@ -831,13 +813,10 @@ mod_auto_matching_server <- function(id, data, column_name, include_authors,
       user_df      <- data()
       col_name     <- column_name()
       incl_authors <- include_authors() %||% FALSE
-      # The field on the tab is the threshold, full stop. It is only ever NULL
-      # before the UI has rendered, which a run cannot reach.
-      min_sim <- if (!is.null(input$min_similarity)) {
-        input$min_similarity / 100
-      } else {
-        .default_min_similarity()
-      }
+      # Set by the app on the same step as the Start button; read at the
+      # moment the run starts, and recorded in run_params below so a later
+      # change can be told apart from what this run used.
+      min_sim <- min_similarity() %||% .default_min_similarity()
 
       run_params(list(
         column          = col_name,
@@ -991,7 +970,7 @@ mod_auto_matching_server <- function(id, data, column_name, include_authors,
         if (stats$n_unmatched > 0) {
           shiny::p(
             shiny::icon("info-circle"),
-            i18n()$t("Go to the Review tab to manually review unmatched names."),
+            i18n()$t("Click Next to review the unmatched names."),
             style = "margin-top: 10px; color: #856404;"
           )
         }

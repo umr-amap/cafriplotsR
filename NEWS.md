@@ -80,6 +80,14 @@
 
 ### New Features
 
+* **The taxonomic matching app walks through the work one step at a time** (`R/shiny_app_taxonomic_match.R`, `R/taxo_match_wizard.R`, `R/mod_auto_matching.R`) - `launch_taxonomic_match_app()` used to show everything at once: data input, column selection and the output backbone in a sidebar, four tabs beside them and an *About this app* panel above. Nothing said where to start, and the matching could be run before the options that change its result had been seen
+  - Six steps, one on screen at a time: Data, Names, Settings, Review, Export, Traits (the last one is not offered offline). A step bar shows where the user is and reopens the steps already visited; Back and Next stay at the bottom of the window, and Next is greyed out, with the reason beside it, until the current step is done
+  - The similarity threshold and *Names in the output* (with its citation) are together on the Settings step, beside a *Ready to run* summary of what the run will use - unique names, rows, name column, author names, threshold, backbone - and the button that starts it
+  - Changing the threshold or the backbone after a run marks its results out of date: the later steps stay closed until the matching runs again, so results made with other settings can no longer be exported unnoticed
+  - While a run is in progress, Back, the step bar and the settings are locked; a finished run moves on to the review step. Loading a new file sends the user through the Names step again. Data handed in from R opens on the Names step
+  - Every step's module stays mounted, so going back to look at something does not lose the review in progress. The modules are unchanged apart from `mod_auto_matching`, which now receives the threshold from the app and reports when a run is in progress
+  - The vignettes still describe the former tabbed layout
+
 * **`query_plots()` says how the linked herbarium specimen relates to the individual** (`R/taxonomic_update_functions_old.R`, `R/same_tree_identity.R`, `R/output_styles_config.R`, `R/column_documentation.R`) - new column `specimen_link_type`: `type_individual` when the specimen was collected from this tree, `referenced_individual` when it was collected from another tree and used as a reference for its identification. It is the `linktype` of the link `merge_individuals_taxa()` picked, falling back to the legacy free-text `type` column of `data_link_specimens` for older links
   - `suffix` (of the collection number) and `specimen_link_type` join `colnbr` and `colnam_specimen` in the default individuals columns
   - The four specimen columns are described by `describe_columns()` under the category "Herbarium specimen"; they exist in no database table under those names, so they had no description before

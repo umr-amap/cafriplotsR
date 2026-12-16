@@ -11,7 +11,9 @@ mod_auto_matching_server(
   include_authors,
   i18n,
   name_backbone = NULL,
-  is_offline = shiny::reactive(FALSE)
+  is_offline = shiny::reactive(FALSE),
+  min_similarity = shiny::reactive(.default_min_similarity()),
+  running = NULL
 )
 }
 \arguments{
@@ -28,6 +30,16 @@ mod_auto_matching_server(
 \item{name_backbone}{Reactive returning the code of the backbone whose
 names should appear in the output, or \code{"internal"} (the default) to
 keep the internal ones. See \code{list_backbones()}.}
+
+\item{is_offline}{Reactive logical, TRUE when working from the backbone
+cache without a database connection.}
+
+\item{min_similarity}{Reactive returning the similarity threshold for fuzzy
+matching, as a proportion in 0-1.}
+
+\item{running}{Optional \code{shiny::reactiveVal()}, set to TRUE while a run
+is in progress and FALSE otherwise, so the app can hold navigation still
+during a run.}
 }
 \value{
 Reactive list containing:
