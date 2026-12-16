@@ -47,18 +47,29 @@ and export functionality.
 \details{
 ## Workflow
 
-1. **Database Connection**: Login with database credentials (within the app)
-2. **Data Input**: Upload an Excel or CSV file, paste names, or provide an R data.frame
-3. **Column Selection**: Choose column containing taxonomic names
-4. **Auto Matching**: Automatic matching using hierarchical strategy:
+After logging in (within the app), the app takes you through one step at a
+time. A step bar at the top shows where you are; Back and Next move between
+steps, and Next stays greyed out, with the reason beside it, until the
+current step is done. Steps already visited can be reopened from the step
+bar.
+
+1. **Data**: Upload an Excel or CSV file, or paste names. Skipped when
+   `data` is given.
+2. **Names**: Choose the column holding the taxon names (or the genus and
+   epithet columns), with a preview of what will be looked up.
+3. **Settings**: Check the similarity threshold (a percentage) and, where
+   the database offers more than one, the backbone whose names appear in
+   the output. A summary lists everything the run will use, next to the
+   button that starts it. The matching uses a hierarchical strategy:
    - Exact match on full name
    - Genus-constrained fuzzy match (searches species within matched genera)
    - Full database fuzzy match (last resort)
 
-   The similarity threshold is set on the Auto Match tab itself, as a
-   percentage, and can be changed between runs.
-5. **Review** (Phase 4): Manually review unmatched names with suggestions
-6. **Export**: Download results in Excel, CSV, or RDS format
+   Changing a setting after a run marks its results out of date: the later
+   steps stay closed until the matching is run again.
+4. **Review**: Manually review unmatched names with suggestions (optional)
+5. **Export**: Download results in Excel, CSV, or RDS format
+6. **Traits**: Optionally add trait data (not offered offline)
 
 ## Match Quality
 

@@ -121,7 +121,7 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
             ),
             shiny::p(
               shiny::icon("arrow-right"),
-              i18n()$t("No names require manual review. You can skip this step and go directly to the next tab (Export)."),
+              i18n()$t("No names require manual review. Click Next to download the results."),
               style = "color: #155724; margin: 12px 0 0 0;"
             )
           )
@@ -770,7 +770,7 @@ mod_name_review_server <- function(id, match_results, mode = "interactive",
           if (isTRUE(.pending_names()[curr])) {
             i18n()$t("This is the last name left to review.")
           } else {
-            i18n()$t("Review complete! Go to Export tab to download results.")
+            i18n()$t("Review complete! Click Next to download the results.")
           },
           type = "message",
           duration = 5

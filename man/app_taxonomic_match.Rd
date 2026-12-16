@@ -30,8 +30,10 @@ app_taxonomic_match(
 Shiny app object
 }
 \description{
-Main Shiny application for standardizing taxonomic names against the backbone database.
-This app provides a modern, modular interface for matching species names with
-intelligent fuzzy matching and manual review capabilities.
+Main Shiny application for standardizing taxonomic names against the
+backbone database. The user is taken through the work one step at a time:
+load the names, check the name column, check the settings and start the
+matching, review the names left unmatched, export, and optionally add
+traits.
 }
 \keyword{internal}
