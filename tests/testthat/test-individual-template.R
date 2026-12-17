@@ -4,7 +4,7 @@ test_that("get_individual_template returns only the individuals sheet when featu
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     .get_individual_columns_from_db = function(con, method = NULL) {
-      tibble::tibble(
+      dplyr::tibble(
         column_name = c("plot_name", "idtax_n"),
         data_type = c("character", "integer"),
         required = c(TRUE, TRUE),
@@ -14,7 +14,7 @@ test_that("get_individual_template returns only the individuals sheet when featu
       )
     },
     .build_individuals_sheet = function(column_defs, method = NULL) {
-      tibble::tibble(plot_name = "P1", idtax_n = 1001L)
+      dplyr::tibble(plot_name = "P1", idtax_n = 1001L)
     }
   )
 
@@ -36,7 +36,7 @@ test_that("get_individual_template writes both sheets when features are enabled"
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     .get_individual_columns_from_db = function(con, method = NULL) {
-      tibble::tibble(
+      dplyr::tibble(
         column_name = "plot_name",
         data_type = "character",
         required = TRUE,
@@ -46,10 +46,10 @@ test_that("get_individual_template writes both sheets when features are enabled"
       )
     },
     .build_individuals_sheet = function(column_defs, method = NULL) {
-      tibble::tibble(plot_name = "P1")
+      dplyr::tibble(plot_name = "P1")
     },
     .build_features_sheet = function(con) {
-      tibble::tibble(trait = "stem_diameter")
+      dplyr::tibble(trait = "stem_diameter")
     },
     call.mydb = function() structure(list(id = "auto"), class = "mock_connection")
   )

@@ -1,10 +1,10 @@
 # Tests for pure helpers in R/subsplots_features_function.R
 
 test_that('aggregate_numeric_plot_features computes per-plot means and returns NULL for empty input', {
-  empty <- tibble::tibble(id_table_liste_plots = integer(), type = character(), typevalue = character())
+  empty <- dplyr::tibble(id_table_liste_plots = integer(), type = character(), typevalue = character())
   expect_null(aggregate_numeric_plot_features(empty))
 
-  data <- tibble::tibble(
+  data <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 1L, 2L, 2L),
     type = c('plot_area', 'plot_area', 'slope', 'plot_area', 'slope'),
     typevalue = c('1.0', '2.0', '10', '4.0', '20')
@@ -20,10 +20,10 @@ test_that('aggregate_numeric_plot_features computes per-plot means and returns N
 })
 
 test_that('aggregate_character_plot_features trims and collapses unique values', {
-  empty <- tibble::tibble(id_table_liste_plots = integer(), type = character(), typevalue_char = character())
+  empty <- dplyr::tibble(id_table_liste_plots = integer(), type = character(), typevalue_char = character())
   expect_null(aggregate_character_plot_features(empty))
 
-  data <- tibble::tibble(
+  data <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 1L, 2L, 2L),
     type = c('forest_type', 'forest_type', 'forest_type', 'disturbance', 'disturbance'),
     typevalue_char = c(' Evergreen ', 'Evergreen', ' Semi-deciduous ', 'Logged', NA_character_)
@@ -39,7 +39,7 @@ test_that('aggregate_character_plot_features trims and collapses unique values',
 })
 
 test_that('extract_census_info summarizes the maximum census number by plot', {
-  data <- tibble::tibble(
+  data <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 1L, 2L, 2L),
     type = c('census', 'census', 'plot_area', 'census', 'census'),
     typevalue = c('1', '3', 'ignored', '1', '2')
@@ -53,9 +53,9 @@ test_that('extract_census_info summarizes the maximum census number by plot', {
 })
 
 test_that('extract_census_dates returns widened dates and julian dates, dropping invalid rows', {
-  expect_null(extract_census_dates(tibble::tibble()))
+  expect_null(extract_census_dates(dplyr::tibble()))
 
-  census_data <- tibble::tibble(
+  census_data <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 2L, 2L),
     typevalue = c('1', '2', '1', '2'),
     day = c(1L, NA_integer_, 15L, 31L),
@@ -75,7 +75,7 @@ test_that('extract_census_dates returns widened dates and julian dates, dropping
 })
 
 test_that('aggregate_plot_features combines numeric, character, and census-derived outputs', {
-  data <- tibble::tibble(
+  data <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 1L, 1L, 2L, 2L, 2L),
     valuetype = c('numeric', 'numeric', 'character', 'character', 'numeric', 'character', 'character'),
     type = c('plot_area', 'census', 'forest_type', 'census', 'plot_area', 'forest_type', 'census'),
@@ -98,7 +98,7 @@ test_that('aggregate_plot_features combines numeric, character, and census-deriv
 })
 
 test_that('aggregate_table_plot_features resolves lookup values before collapsing text', {
-  input <- tibble::tibble(
+  input <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 2L),
     type = c('collector', 'collector', 'collector'),
     valuetype = c('table_colnam', 'table_colnam', 'table_colnam'),
@@ -122,7 +122,7 @@ test_that('aggregate_table_plot_features resolves lookup values before collapsin
 })
 
 test_that('aggregate_plot_features includes table-valuetype features and returns ids when nothing aggregates', {
-  data_with_table <- tibble::tibble(
+  data_with_table <- dplyr::tibble(
     id_table_liste_plots = c(1L, 1L, 2L),
     valuetype = c('table_colnam', 'table_colnam', 'table_colnam'),
     type = c('collector', 'collector', 'collector'),
@@ -136,7 +136,7 @@ test_that('aggregate_plot_features includes table-valuetype features and returns
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
     aggregate_table_plot_features = function(data, con) {
-      tibble::tibble(id_table_liste_plots = c(1L, 2L), collector = c('Alice, Bob', 'Alice'))
+      dplyr::tibble(id_table_liste_plots = c(1L, 2L), collector = c('Alice, Bob', 'Alice'))
     }
   )
 
@@ -145,7 +145,7 @@ test_that('aggregate_plot_features includes table-valuetype features and returns
   expect_equal(result_table$collector[result_table$id_table_liste_plots == 1], 'Alice, Bob')
   expect_equal(result_table$collector[result_table$id_table_liste_plots == 2], 'Alice')
 
-  no_features <- tibble::tibble(
+  no_features <- dplyr::tibble(
     id_table_liste_plots = c(1L, 2L),
     valuetype = c('character', 'character'),
     type = c('forest_type', 'forest_type'),
@@ -163,13 +163,13 @@ test_that('aggregate_plot_features includes table-valuetype features and returns
 
 
 test_that('query_plot_features long format returns obs features unpivoted', {
-  features <- tibble::tibble(
+  features <- dplyr::tibble(
     id_sub_plots = 10L, id_table_liste_plots = 1L, year = 2021L,
     month = 6L, day = NA_integer_, typevalue = 1, typevalue_char = NA_character_,
     original_subplot_name = NA_character_, comment = NA_character_,
     type = 'plot_area', valuetype = 'numeric', typedescription = NA_character_
   )
-  obs_long <- tibble::tibble(
+  obs_long <- dplyr::tibble(
     id_subplot_feat = c(101L, 102L), id_sub_plots = 10L,
     type = 'additional_people', typevalue = c(5, 6),
     colnam = c('Person A', 'Person B')

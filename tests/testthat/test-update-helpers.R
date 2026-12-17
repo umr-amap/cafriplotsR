@@ -1,7 +1,7 @@
 # Tests for targeted helpers in R/updates_tables_functions.R
 
 test_that("calculate_similarities ranks the best match first", {
-  compared <- tibble::tibble(
+  compared <- dplyr::tibble(
     id = 1:3,
     name = c("Gabon", "Cameroon", "Congo")
   )
@@ -14,7 +14,7 @@ test_that("calculate_similarities ranks the best match first", {
 })
 
 test_that("find_similar_strings applies the threshold filter", {
-  compared <- tibble::tibble(
+  compared <- dplyr::tibble(
     id = 1:3,
     name = c("Gabon", "Cameroon", "Congo")
   )
@@ -26,7 +26,7 @@ test_that("find_similar_strings applies the threshold filter", {
 })
 
 test_that("handle_grep_search returns NULL for empty pattern and no matches", {
-  full_table <- tibble::tibble(id = 1:2, label = c("alpha", "beta"))
+  full_table <- dplyr::tibble(id = 1:2, label = c("alpha", "beta"))
 
   testthat::local_mocked_bindings(
     .package = 'base',
@@ -46,7 +46,7 @@ test_that("handle_grep_search returns NULL for empty pattern and no matches", {
 })
 
 test_that("handle_grep_search delegates matching rows to interactive_selection_loop", {
-  full_table <- tibble::tibble(id = 1:3, label = c("alpha", "beta", "alphabet"))
+  full_table <- dplyr::tibble(id = 1:3, label = c("alpha", "beta", "alphabet"))
 
   testthat::local_mocked_bindings(
     .package = 'base',
@@ -67,12 +67,12 @@ test_that("handle_grep_search delegates matching rows to interactive_selection_l
 })
 
 test_that("detect_direct_changes returns only changed direct values", {
-  new_data <- tibble::tibble(
+  new_data <- dplyr::tibble(
     id = c(1L, 2L, 3L),
     plot_name = c("P1-new", "P2", NA_character_),
     country = c("Gabon", "Cameroon", "Congo")
   )
-  current_data <- tibble::tibble(
+  current_data <- dplyr::tibble(
     id = c(1L, 2L, 3L),
     plot_name = c("P1", "P2", "P3"),
     country = c("Gabon", "Cameroon", "Congo")
@@ -99,7 +99,7 @@ test_that("detect_direct_changes returns only changed direct values", {
 })
 
 test_that("detect_direct_changes returns NULL when there are no differences", {
-  data <- tibble::tibble(id = c(1L, 2L), country = c("Gabon", "Cameroon"))
+  data <- dplyr::tibble(id = c(1L, 2L), country = c("Gabon", "Cameroon"))
   config <- list(id_column = "id", table = "data_liste_plots")
 
   testthat::local_mocked_bindings(
@@ -112,7 +112,7 @@ test_that("detect_direct_changes returns NULL when there are no differences", {
 })
 
 test_that("detect_feature_changes flags census-specific features immediately", {
-  data <- tibble::tibble(id = 1L, height_census_2 = 12)
+  data <- dplyr::tibble(id = 1L, height_census_2 = 12)
   config <- list(id_column = 'id')
 
   result <- detect_feature_changes(data, feature_columns = 'height_census_2', config = config, table_type = 'individuals', con = NULL)

@@ -65,7 +65,8 @@ Suggests:
     chromote,
     zip,
     png,
-    jpeg
+    jpeg,
+    htmltools
 Encoding: UTF-8
 LazyData: true
 VignetteBuilder: knitr

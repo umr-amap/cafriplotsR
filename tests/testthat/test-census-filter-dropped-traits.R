@@ -9,7 +9,7 @@
 
 make_census_measurements <- function() {
   # One plot, three censuses. Diameter at all three, height at census_1/2 only.
-  tibble::tribble(
+  dplyr::tribble(
     ~id_data_individuals, ~id_sub_plots, ~id_table_liste_plots, ~trait,          ~traitvalue, ~census_name, ~census_typevalue, ~census_day, ~census_month, ~census_year,
     1L,                   10L,           100L,                  "stem_diameter", 10,          "census_1",   1,                 1L,          6L,            2010L,
     1L,                   11L,           100L,                  "stem_diameter", 12,          "census_2",   2,                 1L,          6L,            2015L,
@@ -50,7 +50,7 @@ test_that("filter_to_census stays quiet when every trait survives the selection"
   data <- make_census_measurements()
   data <- dplyr::bind_rows(
     data,
-    tibble::tibble(
+    dplyr::tibble(
       id_data_individuals = 1L, id_sub_plots = 12L, id_table_liste_plots = 100L,
       trait = "tree_height", traitvalue = 25, census_name = "census_3",
       census_typevalue = 3, census_day = 1L, census_month = 6L, census_year = 2020L
@@ -66,7 +66,7 @@ test_that("filter_to_census leaves non-census measurements untouched", {
   # survive whichever census is selected
   data <- dplyr::bind_rows(
     make_census_measurements(),
-    tibble::tibble(
+    dplyr::tibble(
       id_data_individuals = 1L, id_sub_plots = NA_integer_,
       id_table_liste_plots = 100L, trait = "wood_density", traitvalue = 0.6,
       census_name = NA_character_, census_typevalue = NA_real_,

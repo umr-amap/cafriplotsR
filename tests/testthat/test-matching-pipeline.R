@@ -7,7 +7,7 @@
 # Minimal backbone with the columns .run_matching_pipeline() reads, shaped the
 # way save_backbone_cache() / .shape_backbone() leave it.
 .pipeline_backbone <- function() {
-  bb <- tibble::tibble(
+  bb <- dplyr::tibble(
     idtax_n      = 1:6,
     idtax_good_n = c(1L, 2L, 3L, 1L, 5L, 6L),
     tax_fam      = c("Clusiaceae", "Clusiaceae", "Fabaceae",

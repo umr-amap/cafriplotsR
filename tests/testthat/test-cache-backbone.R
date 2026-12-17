@@ -1,7 +1,7 @@
 # Tests for R/cache_backbone.R
 
 make_backbone_fixture <- function() {
-  tibble::tibble(
+  dplyr::tibble(
     idtax_n = 1:2,
     idtax_good_n = 1:2,
     tax_fam = c('Fabaceae', 'Clusiaceae'),
@@ -100,7 +100,7 @@ test_that('load_backbone_cache returns NULL for invalid cached structure', {
     R_user_dir = function(package, which) cache_dir
   )
 
-  saveRDS(tibble::tibble(idtax_n = 1L), file.path(cache_dir, 'backbone_cache.rds'))
+  saveRDS(dplyr::tibble(idtax_n = 1L), file.path(cache_dir, 'backbone_cache.rds'))
   # Current version, so it is the structure check that rejects this and not
   # the version check added alongside it.
   saveRDS(list(download_date = Sys.Date(), n_records = 1, file_size_bytes = 1, columns = 'idtax_n', cache_version = CafriplotsR:::.backbone_cache_version), file.path(cache_dir, 'backbone_metadata.rds'))

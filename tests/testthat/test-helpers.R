@@ -216,8 +216,8 @@ test_that("species_plot_matrix respects custom column names", {
 # =============================================================================
 
 test_that("join_help_function keeps requested lookup columns using remapped keys", {
-  df1 <- tibble::tibble(id_country = c(10L, 20L, 30L))
-  df2 <- tibble::tibble(
+  df1 <- dplyr::tibble(id_country = c(10L, 20L, 30L))
+  df2 <- dplyr::tibble(
     id = c(10L, 20L),
     iso3 = c("CMR", "GAB"),
     region = c("Central Africa", "Central Africa")
