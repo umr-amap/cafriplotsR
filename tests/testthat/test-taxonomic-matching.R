@@ -214,7 +214,7 @@ test_that("match_taxonomic_names cleans, parses, and enriches matches via helper
     .package = "CafriplotsR",
     .match_single_name_sql = function(parsed, con, method, max_matches, min_similarity, include_authors, verbose) {
       captured[[parsed$original_input]] <<- parsed
-      tibble::tibble(
+      dplyr::tibble(
         input_name = parsed$original_input,
         matched_name = parsed$full_name_no_auth,
         idtax_n = if (parsed$original_input == "Garcinia cf. kola") 10L else 20L,
@@ -255,7 +255,7 @@ test_that("match_taxonomic_names drops score column when return_scores is FALSE"
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     .match_single_name_sql = function(parsed, con, method, max_matches, min_similarity, include_authors, verbose) {
-      tibble::tibble(
+      dplyr::tibble(
         input_name = parsed$original_input,
         matched_name = parsed$full_name_no_auth,
         idtax_n = 10L,
@@ -283,7 +283,7 @@ test_that("match_taxonomic_names drops score column when return_scores is FALSE"
 })
 
 test_that("standardize_taxonomic_batch joins best matches back to original data", {
-  input <- tibble::tibble(
+  input <- dplyr::tibble(
     row_id = 1:3,
     species = c("Garcinia kola", "Unknown species", "Garcinia kola")
   )
@@ -291,7 +291,7 @@ test_that("standardize_taxonomic_batch joins best matches back to original data"
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     match_taxonomic_names = function(names, method, max_matches, min_similarity, include_synonyms, return_scores, include_authors, con, backbone, verbose) {
-      tibble::tibble(
+      dplyr::tibble(
         input_name = c("Garcinia kola", "Garcinia kola", "Unknown species"),
         match_rank = c(1L, 2L, 1L),
         matched_name = c("Garcinia kola", "Garcinia sp.", NA_character_),
@@ -317,12 +317,12 @@ test_that("standardize_taxonomic_batch joins best matches back to original data"
 })
 
 test_that("standardize_taxonomic_batch keeps all matches when requested", {
-  input <- tibble::tibble(species = "Garcinia kola")
+  input <- dplyr::tibble(species = "Garcinia kola")
 
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     match_taxonomic_names = function(names, method, max_matches, min_similarity, include_synonyms, return_scores, include_authors, con, backbone, verbose) {
-      tibble::tibble(
+      dplyr::tibble(
         input_name = c("Garcinia kola", "Garcinia kola"),
         match_rank = c(1L, 2L),
         matched_name = c("Garcinia kola", "Garcinia sp."),
@@ -347,20 +347,20 @@ test_that("standardize_taxonomic_batch keeps all matches when requested", {
 
 test_that("standardize_taxonomic_batch errors for missing name column", {
   expect_error(
-    standardize_taxonomic_batch(tibble::tibble(other = "x"), species, verbose = FALSE),
+    standardize_taxonomic_batch(dplyr::tibble(other = "x"), species, verbose = FALSE),
     "Column"
   )
 })
 
 test_that("standardize_taxonomic_batch resolves synonyms into corrected_name", {
-  input <- tibble::tibble(
+  input <- dplyr::tibble(
     species = c("Aningeria altissima", "Garcinia kola", "Unknown species")
   )
 
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     match_taxonomic_names = function(names, method, max_matches, min_similarity, include_synonyms, return_scores, include_authors, con, backbone, verbose) {
-      tibble::tibble(
+      dplyr::tibble(
         input_name = c("Aningeria altissima", "Garcinia kola", "Unknown species"),
         match_rank = c(1L, 1L, 1L),
         matched_name = c("Aningeria altissima", "Garcinia kola", NA_character_),
@@ -388,15 +388,15 @@ test_that("standardize_taxonomic_batch resolves synonyms into corrected_name", {
 })
 
 test_that("standardize_taxonomic_batch forwards the cached backbone", {
-  input <- tibble::tibble(species = "Garcinia kola")
+  input <- dplyr::tibble(species = "Garcinia kola")
   seen <- NULL
-  fake_backbone <- tibble::tibble(idtax_n = 10L)
+  fake_backbone <- dplyr::tibble(idtax_n = 10L)
 
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     match_taxonomic_names = function(names, method, max_matches, min_similarity, include_synonyms, return_scores, include_authors, con, backbone, verbose) {
       seen <<- backbone
-      tibble::tibble(
+      dplyr::tibble(
         input_name = "Garcinia kola",
         match_rank = 1L,
         matched_name = "Garcinia kola",
@@ -421,14 +421,14 @@ test_that("standardize_taxonomic_batch forwards the cached backbone", {
 })
 
 test_that("standardize_taxonomic_batch accepts hierarchical as an alias of auto", {
-  input <- tibble::tibble(species = "Garcinia kola")
+  input <- dplyr::tibble(species = "Garcinia kola")
   seen_method <- NULL
 
   testthat::local_mocked_bindings(
     .package = "CafriplotsR",
     match_taxonomic_names = function(names, method, max_matches, min_similarity, include_synonyms, return_scores, include_authors, con, backbone, verbose) {
       seen_method <<- method
-      tibble::tibble(
+      dplyr::tibble(
         input_name = "Garcinia kola",
         match_rank = 1L,
         matched_name = "Garcinia kola",
@@ -463,7 +463,7 @@ test_that('.match_single_name_sql prefers exact matches before later strategies'
     .package = 'CafriplotsR',
     .match_exact_sql = function(parsed, con, include_authors, max_matches) {
       calls <<- c(calls, 'exact')
-      tibble::tibble(
+      dplyr::tibble(
         input_name = parsed$input_name,
         matched_name = 'Garcinia kola',
         idtax_n = 1L,
@@ -478,11 +478,11 @@ test_that('.match_single_name_sql prefers exact matches before later strategies'
     },
     .match_genus_constrained_sql = function(...) {
       calls <<- c(calls, 'genus')
-      tibble::tibble()
+      dplyr::tibble()
     },
     .match_fuzzy_sql = function(...) {
       calls <<- c(calls, 'fuzzy')
-      tibble::tibble()
+      dplyr::tibble()
     }
   )
 
@@ -502,9 +502,9 @@ test_that('.match_single_name_sql returns a no_match row when all strategies fai
 
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    .match_exact_sql = function(...) tibble::tibble(),
-    .match_genus_constrained_sql = function(...) tibble::tibble(),
-    .match_fuzzy_sql = function(...) tibble::tibble()
+    .match_exact_sql = function(...) dplyr::tibble(),
+    .match_genus_constrained_sql = function(...) dplyr::tibble(),
+    .match_fuzzy_sql = function(...) dplyr::tibble()
   )
 
   result <- CafriplotsR:::.match_single_name_sql(parsed, structure(list(), class = 'mock_con'), 'auto', 5, 0.3, FALSE, FALSE)
@@ -525,10 +525,10 @@ test_that('.match_exact_sql handles class and species-level result formatting', 
   )
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    func_try_fetch = function(con, sql) {
+    func_try_fetch = function(con, sql, ...) {
       fetch_calls <<- fetch_calls + 1L
       if (fetch_calls == 1L) {
-        tibble::tibble(
+        dplyr::tibble(
           idtax_n = c(1L, 2L),
           idtax_good_n = c(1L, 2L),
           tax_gen = c(NA_character_, NA_character_),
@@ -539,7 +539,7 @@ test_that('.match_exact_sql handles class and species-level result formatting', 
           similarity_score = c(1, 1)
         )
       } else {
-        tibble::tibble(
+        dplyr::tibble(
           idtax_n = 10L,
           idtax_good_n = 10L,
           tax_gen = 'Garcinia',
@@ -599,12 +599,12 @@ test_that('.match_genus_constrained_sql returns empty for missing genus and form
   )
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    func_try_fetch = function(con, sql) {
+    func_try_fetch = function(con, sql, ...) {
       fetch_calls <<- fetch_calls + 1L
       if (fetch_calls == 1L) {
-        tibble::tibble(tax_gen = 'Garcinia', genus_sim = 0.92)
+        dplyr::tibble(tax_gen = 'Garcinia', genus_sim = 0.92)
       } else {
-        tibble::tibble(
+        dplyr::tibble(
           idtax_n = 10L,
           idtax_good_n = 10L,
           tax_gen = 'Garcinia',
@@ -647,7 +647,7 @@ test_that('.match_fuzzy_sql handles order fallback errors and class-level fuzzy 
   )
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    func_try_fetch = function(con, sql) stop('tax_order missing')
+    func_try_fetch = function(con, sql, ...) stop('tax_order missing')
   )
 
   order_result <- CafriplotsR:::.match_fuzzy_sql(
@@ -661,8 +661,8 @@ test_that('.match_fuzzy_sql handles order fallback errors and class-level fuzzy 
 
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    func_try_fetch = function(con, sql) {
-      tibble::tibble(
+    func_try_fetch = function(con, sql, ...) {
+      dplyr::tibble(
         idtax_n = 1L,
         idtax_good_n = 1L,
         tax_gen = NA_character_,
@@ -689,7 +689,7 @@ test_that('.match_fuzzy_sql handles order fallback errors and class-level fuzzy 
 })
 
 test_that('.add_synonym_info_sql annotates synonyms and preserves accepted taxa', {
-  matches <- tibble::tibble(
+  matches <- dplyr::tibble(
     input_name = c('Synonym name', 'Accepted name'),
     matched_name = c('Synonym name', 'Accepted name'),
     idtax_n = c(10L, 20L),
@@ -708,8 +708,8 @@ test_that('.add_synonym_info_sql annotates synonyms and preserves accepted taxa'
   )
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    func_try_fetch = function(con, sql) {
-      tibble::tibble(idtax_n = 11L, accepted_name = 'Garcinia kola')
+    func_try_fetch = function(con, sql, ...) {
+      dplyr::tibble(idtax_n = 11L, accepted_name = 'Garcinia kola')
     }
   )
 
@@ -725,9 +725,9 @@ test_that('.match_exact_sql accepts the author-free form when authors are on', {
 
   testthat::local_mocked_bindings(
     .package = 'CafriplotsR',
-    func_try_fetch = function(con, sql) {
+    func_try_fetch = function(con, sql, ...) {
       captured <<- paste(as.character(sql), collapse = '\n')
-      tibble::tibble()
+      dplyr::tibble()
     }
   )
 

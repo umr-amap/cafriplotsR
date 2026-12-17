@@ -1,7 +1,7 @@
 test_that("import_individual_data rejects invalid validation results before any DB work", {
   expect_error(
     import_individual_data(
-      individuals_data = tibble::tibble(plot_name = "P1"),
+      individuals_data = dplyr::tibble(plot_name = "P1"),
       validation = list(valid = FALSE)
     ),
     "Data validation failed"
@@ -19,7 +19,7 @@ test_that("import_individual_data returns a cancelled result when confirmation i
   )
 
   result <- import_individual_data(
-    individuals_data = tibble::tibble(plot_name = "P1", idtax_n = 1L),
+    individuals_data = dplyr::tibble(plot_name = "P1", idtax_n = 1L),
     con = structure(list(), class = "mock_connection"),
     ask_confirmation = TRUE,
     progress = FALSE

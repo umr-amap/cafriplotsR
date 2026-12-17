@@ -7,19 +7,19 @@ test_that("add_specimens standardizes input and returns a dry-run payload", {
     call.mydb.taxa = function() structure(list(), class = "mock_con"),
     try_open_postgres_table = function(table, con) {
       expect_equal(table, "table_taxa")
-      tibble::tibble(idtax_n = 101L, idtax_good_n = 101L)
+      dplyr::tibble(idtax_n = 101L, idtax_good_n = 101L)
     }
   )
   testthat::local_mocked_bindings(
     .package = "dplyr",
     tbl = function(src, from, ...) {
       expect_equal(from, "specimens")
-      tibble::tibble(colnbr = character(), id_colnam = integer(), id_specimen = integer())
+      dplyr::tibble(colnbr = character(), id_colnam = integer(), id_specimen = integer())
     }
   )
 
   result <- suppressWarnings(add_specimens(
-    new_data = tibble::tibble(taxon = 101L, number = "A-1", collector = 7L),
+    new_data = dplyr::tibble(taxon = 101L, number = "A-1", collector = 7L),
     col_names_select = c("taxon", "number", "collector"),
     col_names_corresp = c("idtax_n", "colnbr", "id_colnam"),
     launch_adding_data = FALSE
@@ -41,15 +41,15 @@ test_that("add_specimens rejects invalid mappings and taxon identifiers before w
   )
 
   expect_error(
-    add_specimens(tibble::tibble(taxon = 1L), "taxon", c("idtax_n", "extra")),
+    add_specimens(dplyr::tibble(taxon = 1L), "taxon", c("idtax_n", "extra")),
     "same numbers"
   )
   expect_error(
-    add_specimens(tibble::tibble(number = "A-1", collector = 7L), c("number", "collector"), c("colnbr", "id_colnam")),
+    add_specimens(dplyr::tibble(number = "A-1", collector = 7L), c("number", "collector"), c("colnbr", "id_colnam")),
     "idtax_n column missing"
   )
   expect_error(
-    add_specimens(tibble::tibble(taxon = 0L), "taxon", "idtax_n"),
+    add_specimens(dplyr::tibble(taxon = 0L), "taxon", "idtax_n"),
     "idtax_n is NULL"
   )
 })

@@ -7,7 +7,7 @@
 list_output_styles()
 }
 \value{
-A [tibble][tibble::tibble-package] with one row per style and
+A tibble with one row per style and
   the columns:
   \describe{
     \item{`name`}{Character. Style identifier to pass as

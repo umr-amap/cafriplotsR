@@ -256,7 +256,7 @@ fetch_subplot_obs_features <- function(subplot_ids, con) {
 fetch_subplot_obs_features_long <- function(subplot_ids, con) {
 
   if (length(subplot_ids) == 0) {
-    return(tibble::tibble())
+    return(dplyr::tibble())
   }
 
   query <- "
@@ -281,7 +281,7 @@ fetch_subplot_obs_features_long <- function(subplot_ids, con) {
 
   sql <- glue::glue_sql(query, subplot_ids = subplot_ids, .con = con)
 
-  res <- tibble::as_tibble(DBI::dbGetQuery(con, sql))
+  res <- dplyr::as_tibble(DBI::dbGetQuery(con, sql))
 
   dplyr::relocate(
     res,

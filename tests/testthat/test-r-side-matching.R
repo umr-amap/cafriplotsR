@@ -5,7 +5,7 @@
 
 # Build a minimal backbone fixture with the columns the R-side helpers need.
 .fake_backbone <- function() {
-  bb <- tibble::tibble(
+  bb <- dplyr::tibble(
     idtax_n      = c(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L),
     idtax_good_n = c(1L, 2L, 3L, 1L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L),
     tax_fam      = c("Clusiaceae", "Clusiaceae", "Fabaceae",
@@ -224,7 +224,7 @@ test_that("match_taxonomic_names() with backbone arg avoids DB and returns match
 test_that("synonym info is added from cached backbone", {
   bb <- .fake_backbone()
   # Row 4 (Garcinia cola) is a synonym of row 1 (Garcinia kola): idtax_good_n = 1
-  matches <- tibble::tibble(
+  matches <- dplyr::tibble(
     input_name   = "Garcinia cola",
     matched_name = "Garcinia cola",
     idtax_n      = 4L,
@@ -423,7 +423,7 @@ test_that("hierarchical matching reports exact for an author-carrying name", {
 .gc_result <- function(...) {
   rows <- list(...)
   dplyr::bind_rows(lapply(rows, function(r) {
-    tibble::tibble(
+    dplyr::tibble(
       input_name = "x", matched_name = r$name, idtax_n = 1L, idtax_good_n = 1L,
       match_method = "genus_constrained", match_score = r$score,
       tax_gen = r$gen, tax_esp = NA_character_, tax_fam = NA_character_,

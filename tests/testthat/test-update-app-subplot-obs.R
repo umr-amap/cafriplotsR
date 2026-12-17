@@ -77,7 +77,7 @@ test_that("feature types are grouped people, used, other", {
                            "census", "slope"))
 })
 
-stored_obs <- tibble::tibble(
+stored_obs <- dplyr::tibble(
   id_subplot_feat = c(1L, 2L, 3L), id_sub_plots = c(10L, 10L, 11L),
   id_type_sub_plot = c(250L, 249L, 249L), type = c("team_leader",
   "additional_people", "additional_people"), valuetype = "table_colnam",
@@ -105,7 +105,7 @@ test_that("staged additions are labelled and checked against stored rows", {
   expect_equal(more$.label, "9")
 
   expect_null(CafriplotsR:::.upd_obs_existing(NULL, NULL))
-  expect_null(CafriplotsR:::.upd_obs_existing(tibble::tibble(), NULL))
+  expect_null(CafriplotsR:::.upd_obs_existing(dplyr::tibble(), NULL))
 })
 
 test_that(".upd_obs_view() marks each row stored, to remove or to add", {
@@ -118,7 +118,7 @@ test_that(".upd_obs_view() marks each row stored, to remove or to add", {
   expect_equal(v$status, c("stored", "remove", "add"))
   expect_equal(v$key, c(NA, NA, 1L))
 
-  empty <- CafriplotsR:::.upd_obs_view(tibble::tibble(), NULL, integer(0), 10L)
+  empty <- CafriplotsR:::.upd_obs_view(dplyr::tibble(), NULL, integer(0), 10L)
   expect_equal(nrow(empty), 0L)
   expect_true(all(c("status", "label") %in% names(empty)))
 })

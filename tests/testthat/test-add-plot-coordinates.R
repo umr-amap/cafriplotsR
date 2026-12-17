@@ -10,7 +10,7 @@ quiet_coordinates <- function(...) {
 }
 
 jalons_fixture <- function() {
-  tibble::tibble(
+  dplyr::tibble(
     plot_name = c("p1", "p1", "p1", "p1", "p2", "p2"),
     X_theo = c(0, 0, 20, 100, 0, 40),
     Y_theo = c(0, 0, 0, 100, 0, 0),
@@ -20,7 +20,7 @@ jalons_fixture <- function() {
 }
 
 test_that(".match_column finds a column, tolerates case, and errors otherwise", {
-  data <- tibble::tibble(plot_name = "p1", x_theo = 0, Latitude = 1)
+  data <- dplyr::tibble(plot_name = "p1", x_theo = 0, Latitude = 1)
 
   expect_equal(.match_column(data, "plot_name", "plot_name_field"), "plot_name")
   expect_message(
@@ -116,7 +116,7 @@ test_that("add_cols and cor_cols must have the same length", {
 })
 
 test_that("rows without a plot name or without a quadrat are dropped", {
-  data <- tibble::tibble(
+  data <- dplyr::tibble(
     plot_name = c("p1", "p1", NA),
     X_theo = c(0, NA, 40),
     Y_theo = c(0, 0, 0),
@@ -131,7 +131,7 @@ test_that("rows without a plot name or without a quadrat are dropped", {
 })
 
 test_that("a dataset without any usable row is an error", {
-  data <- tibble::tibble(
+  data <- dplyr::tibble(
     plot_name = NA_character_, X_theo = 0, Y_theo = 0,
     Latitude = 1, Longitude = 2
   )

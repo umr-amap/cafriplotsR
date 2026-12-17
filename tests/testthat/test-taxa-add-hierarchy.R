@@ -151,9 +151,9 @@ local_add_taxa_mocks <- function(parent_id, env = parent.frame()) {
   local_mocked_bindings(
     try_open_postgres_table = function(table, con) {
       if (table == "table_tax_famclass") {
-        return(tibble::tibble(tax_famclass = "Magnoliopsida", id_tax_famclass = 7L))
+        return(dplyr::tibble(tax_famclass = "Magnoliopsida", id_tax_famclass = 7L))
       }
-      tibble::tibble(idtax_n = integer(), tax_famclass = character(),
+      dplyr::tibble(idtax_n = integer(), tax_famclass = character(),
                      tax_order = character(), tax_fam = character(),
                      tax_gen = character(), tax_esp = character(),
                      tax_rank01 = character(), tax_nam01 = character())

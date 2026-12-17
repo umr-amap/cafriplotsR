@@ -1,7 +1,7 @@
 # Tests for R/link_table_functions.R .link_table() helper
 
 test_that(".link_table assigns IDs for exact matches and preserves duplicates", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_method = c(1L, 2L),
     method = c("transect", "plot")
   )
@@ -12,7 +12,7 @@ test_that(".link_table assigns IDs for exact matches and preserves duplicates", 
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(method_in = c("transect", "plot", "transect"))
+  data <- dplyr::tibble(method_in = c("transect", "plot", "transect"))
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -29,7 +29,7 @@ test_that(".link_table assigns IDs for exact matches and preserves duplicates", 
 })
 
 test_that(".link_table uses .find_cat for non-exact matches", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_country = c(10L, 20L),
     country = c("Cameroon", "Gabon")
   )
@@ -43,7 +43,7 @@ test_that(".link_table uses .find_cat for non-exact matches", {
 
       list(
         selected_name = 1L,
-        sorted_matches = tibble::tibble(
+        sorted_matches = dplyr::tibble(
           id_country = c(10L, 20L),
           country = c("Cameroon", "Gabon")
         )
@@ -52,7 +52,7 @@ test_that(".link_table uses .find_cat for non-exact matches", {
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(country_raw = c("Cameroun", "Gabon"))
+  data <- dplyr::tibble(country_raw = c("Cameroun", "Gabon"))
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -68,7 +68,7 @@ test_that(".link_table uses .find_cat for non-exact matches", {
 })
 
 test_that(".link_table stores 0 when .find_cat skips a value", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_country = 10L,
     country = "Cameroon"
   )
@@ -81,7 +81,7 @@ test_that(".link_table stores 0 when .find_cat skips a value", {
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(country_raw = "Unknownland")
+  data <- dplyr::tibble(country_raw = "Unknownland")
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -97,7 +97,7 @@ test_that(".link_table stores 0 when .find_cat skips a value", {
 })
 
 test_that(".link_table keeps original value when keep_original_value is TRUE", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_method = 1L,
     method = "transect"
   )
@@ -108,7 +108,7 @@ test_that(".link_table keeps original value when keep_original_value is TRUE", {
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(method_in = "transect")
+  data <- dplyr::tibble(method_in = "transect")
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -126,7 +126,7 @@ test_that(".link_table keeps original value when keep_original_value is TRUE", {
 })
 
 test_that(".link_table joins keep_columns from lookup table", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_country = c(10L, 20L),
     country = c("Cameroon", "Gabon"),
     iso3 = c("CMR", "GAB")
@@ -138,7 +138,7 @@ test_that(".link_table joins keep_columns from lookup table", {
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(country_raw = c("Cameroon", "Gabon"))
+  data <- dplyr::tibble(country_raw = c("Cameroon", "Gabon"))
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -155,7 +155,7 @@ test_that(".link_table joins keep_columns from lookup table", {
 })
 
 test_that(".link_table leaves empty strings unmatched without calling .find_cat", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_country = 10L,
     country = "Cameroon"
   )
@@ -166,7 +166,7 @@ test_that(".link_table leaves empty strings unmatched without calling .find_cat"
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(country_raw = c("", "Cameroon"))
+  data <- dplyr::tibble(country_raw = c("", "Cameroon"))
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -183,7 +183,7 @@ test_that(".link_table leaves empty strings unmatched without calling .find_cat"
 })
 
 test_that(".link_table uses provided db_connection instead of calling call.mydb", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_method = 1L,
     method = "transect"
   )
@@ -200,7 +200,7 @@ test_that(".link_table uses provided db_connection instead of calling call.mydb"
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(method_in = "transect")
+  data <- dplyr::tibble(method_in = "transect")
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -216,7 +216,7 @@ test_that(".link_table uses provided db_connection instead of calling call.mydb"
 })
 
 test_that(".find_similar_string ranks the closest matches first", {
-  compared <- tibble::tibble(
+  compared <- dplyr::tibble(
     comp_value = c("Cameroon", "Gabon", "Congo")
   )
 
@@ -227,7 +227,7 @@ test_that(".find_similar_string ranks the closest matches first", {
 })
 
 test_that(".find_cat returns an exact match without interactive input", {
-  compared <- tibble::tibble(
+  compared <- dplyr::tibble(
     id_country = c(10L, 20L),
     country = c("Cameroon", "Gabon")
   )
@@ -249,7 +249,7 @@ test_that(".find_cat returns an exact match without interactive input", {
 })
 
 test_that(".link_table calls call.mydb when no connection is provided", {
-  lookup <- tibble::tibble(
+  lookup <- dplyr::tibble(
     id_method = 1L,
     method = "transect"
   )
@@ -265,7 +265,7 @@ test_that(".link_table calls call.mydb when no connection is provided", {
     .package = "CafriplotsR"
   )
 
-  data <- tibble::tibble(method_in = "transect")
+  data <- dplyr::tibble(method_in = "transect")
 
   result <- CafriplotsR:::.link_table(
     data_stand = data,
@@ -288,7 +288,7 @@ test_that(".link_table calls call.mydb when no connection is provided", {
 
 # One page of suggestions, shaped the way .find_cat() builds it.
 find_cat_page <- function(rows = 1:10, n = 25) {
-  tibble::tibble(
+  dplyr::tibble(
     id_country    = 100L + seq_len(n),
     comp_value    = paste0("Country", seq_len(n)),
     perfect_match = FALSE
@@ -355,7 +355,7 @@ test_that(".find_cat_display() passes an empty page through untouched", {
 })
 
 test_that(".find_cat_display() works for any searched column", {
-  page <- tibble::tibble(
+  page <- dplyr::tibble(
     id_trait      = 1:3,
     comp_value    = c("height", "dbh", "wood_density"),
     valuetype     = "numeric",

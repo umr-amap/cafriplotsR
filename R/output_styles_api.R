@@ -5,7 +5,7 @@
 #' [query_plots()]. Each row corresponds to one style and is intended to
 #' help users pick the right value for the `output_style` argument.
 #'
-#' @return A [tibble][tibble::tibble-package] with one row per style and
+#' @return A tibble with one row per style and
 #'   the columns:
 #'   \describe{
 #'     \item{`name`}{Character. Style identifier to pass as
