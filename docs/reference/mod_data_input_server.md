@@ -5,7 +5,13 @@ Data Input Module - Server
 ## Usage
 
 ``` r
-mod_data_input_server(id, provided_data = NULL, i18n)
+mod_data_input_server(
+  id,
+  provided_data = NULL,
+  i18n,
+  restore = NULL,
+  source_name = NULL
+)
 ```
 
 ## Arguments
@@ -21,6 +27,18 @@ mod_data_input_server(id, provided_data = NULL, i18n)
 - i18n:
 
   Reactive returning shiny.i18n translator
+
+- restore:
+
+  Optional reactive returning names saved in a project: a list with
+  \`data\` (data.frame) and \`label\` (where they first came from).
+
+- source_name:
+
+  Optional
+  [`shiny::reactiveVal()`](https://rdrr.io/pkg/shiny/man/reactiveVal.html),
+  kept set to the name of the file the data came from (or a label for
+  pasted names).
 
 ## Value
 

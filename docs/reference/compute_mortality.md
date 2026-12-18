@@ -35,6 +35,13 @@ summary per plot and census interval - \`dead_individuals\`: Data frame
 with individuals that died - \`recruits\`: Data frame with newly
 recruited individuals
 
+## Details
+
+A small tree recruited in the plot its own is nested in
+(\`id_n_previous\`) is no longer measured in its own plot, but did not
+die. It is counted as a survivor of the interval in which it left, and
+in \`N_graduated\`.
+
 ## Examples
 
 ``` r

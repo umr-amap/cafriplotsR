@@ -29,7 +29,9 @@ mod_fuzzy_suggestions_server(
 
 - max_suggestions:
 
-  Reactive or numeric, maximum suggestions to show
+  Reactive or numeric, most suggestions listed at once. Which
+  suggestions are listed is set by the similarity slider; this only caps
+  a long list, and a note says when it does.
 
 - min_similarity:
 

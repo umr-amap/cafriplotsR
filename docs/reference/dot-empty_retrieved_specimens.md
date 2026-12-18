@@ -14,4 +14,4 @@ retriever relies on.
 ## Value
 
 A zero-row tibble with columns \`id_specimen\`, \`id_colnam\`,
-\`colnbr\`, \`idtax_n\`, \`idtax_f\` and \`colnam\`.
+\`colnbr\`, \`suffix\`, \`idtax_n\`, \`idtax_f\` and \`colnam\`.

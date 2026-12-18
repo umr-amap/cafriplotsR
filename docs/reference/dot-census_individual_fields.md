@@ -15,3 +15,9 @@ here.
 ## Value
 
 Character vector of column names.
+
+## Details
+
+\`main_stem_parent_tag\` and \`previous_smalltree_tag\` are not columns
+of the table: they name a stem of the enclosing or of the nested plot,
+and are resolved to \`stem_grouping\` and \`id_n_previous\`.

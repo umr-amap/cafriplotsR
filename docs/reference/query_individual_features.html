@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,7 +53,9 @@
 <span>  include_individuals <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  census_strategy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"last"</span>, <span class="st">"first"</span>, <span class="st">"mean"</span><span class="op">)</span>,</span>
 <span>  con <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  backbone <span class="op">=</span> <span class="st">"internal"</span></span>
+<span>  backbone <span class="op">=</span> <span class="st">"internal"</span>,</span>
+<span>  include_same_tree <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  share_census_measurements <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -113,6 +115,26 @@ dropped from the result and named in a warning.</p></dd>
 linked individuals: <code>"internal"</code> (default) for <code>table_taxa</code>, or
 the code of a backbone registered in the taxa database (see
 <code><a href="list_backbones.html">list_backbones()</a></code>), such as <code>"wcvp"</code>.</p></dd>
+
+
+<dt id="arg-include-same-tree">include_same_tree<a class="anchor" aria-label="anchor" href="#arg-include-same-tree"></a></dt>
+<dd><p>Logical. Also return the measurements recorded on
+the other rows of the same tree - an observatory row and its
+permanent-plot row, linked by <code>data_individuals.id_n_reference</code>.
+Default <code>TRUE</code>. A borrowed measurement is attached to the requested
+individual and keeps its plot, census and date; the column
+<code>id_n_source</code> gives the row it was recorded on (<code>NA</code> for the
+individual's own). Ignored when <code>id_trait_measures</code> is given, and on
+a database without the column. Functions that compute from an
+individual's own series (stem status, growth) pass <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-share-census-measurements">share_census_measurements<a class="anchor" aria-label="anchor" href="#arg-share-census-measurements"></a></dt>
+<dd><p>Logical. With <code>include_same_tree</code>,
+also share the measurements of another row that are linked to a census.
+Default <code>NULL</code>: in long format only. In wide format a census of
+another plot would mix with the individual's own series, so only
+measurements recorded without a census are shared.</p></dd>
 
 </dl></div>
     <div class="section level2">

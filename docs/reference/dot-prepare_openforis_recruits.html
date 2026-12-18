@@ -9,7 +9,7 @@ measurement/observation columns for each recruit."><meta property="og:image" con
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,8 @@ measurement/observation columns for each recruit.</p>
 <span>  observation_codes <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  pom_codes <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  light_codes <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  status_codes <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  status_codes <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  include_traits <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -81,6 +82,12 @@ measurement/observation columns for each recruit.</p>
 
 <dt id="arg-status-codes">status_codes<a class="anchor" aria-label="anchor" href="#arg-status-codes"></a></dt>
 <dd><p>Parsed status code list data frame, or NULL.</p></dd>
+
+
+<dt id="arg-include-traits">include_traits<a class="anchor" aria-label="anchor" href="#arg-include-traits"></a></dt>
+<dd><p>If FALSE, stop at the identity columns (plot, tag,
+taxonomy, quadrat, specimens): no positions, multi-stem flags or
+measurements. The code lists are then ignored.</p></dd>
 
 </dl></div>
 

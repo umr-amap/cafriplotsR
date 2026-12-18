@@ -12,7 +12,8 @@ measurement/observation columns for each recruit.
   observation_codes = NULL,
   pom_codes = NULL,
   light_codes = NULL,
-  status_codes = NULL
+  status_codes = NULL,
+  include_traits = TRUE
 )
 ```
 
@@ -41,3 +42,9 @@ measurement/observation columns for each recruit.
 - status_codes:
 
   Parsed status code list data frame, or NULL.
+
+- include_traits:
+
+  If FALSE, stop at the identity columns (plot, tag, taxonomy, quadrat,
+  specimens): no positions, multi-stem flags or measurements. The code
+  lists are then ignored.

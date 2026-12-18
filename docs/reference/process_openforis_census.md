@@ -23,8 +23,12 @@ process_openforis_census(
   pom_codes = NULL,
   light_codes = NULL,
   status_codes = NULL,
+  recruit_file = NULL,
   tree_file_pattern = "arbre*",
+  recruit_file_pattern = "recrue*",
   plot_file_pattern = "plot*",
+  format = c("auto", "remeasure", "legacy"),
+  carry_forward = TRUE,
   team_leader = NULL,
   principal_investigator = NULL,
   data_manager = NULL,
@@ -51,10 +55,11 @@ process_openforis_census(
 
 - data_dir:
 
-  Path to the directory containing the OpenForis data exports (xlsx
-  files). The function looks for a tree file matching
-  `tree_file_pattern` and a plot file matching `plot_file_pattern`.
-  Ignored if `tree_file` is provided explicitly.
+  Path(s) to the directories containing the OpenForis data exports (xlsx
+  files), one per device. In each, the function looks for a tree file
+  matching `tree_file_pattern`, a recruit file matching
+  `recruit_file_pattern` (remeasure format) and a plot file matching
+  `plot_file_pattern`. Ignored for any file provided explicitly.
 
 - codes_dir:
 
@@ -65,12 +70,12 @@ process_openforis_census(
 
 - tree_file:
 
-  Path to the tree-level xlsx. If NULL, auto-detected from `data_dir`
+  Path(s) to the tree-level xlsx. If NULL, auto-detected from `data_dir`
   using `tree_file_pattern`.
 
 - plot_file:
 
-  Path to the plot-level xlsx. If NULL, auto-detected from `data_dir`
+  Path(s) to the plot-level xlsx. If NULL, auto-detected from `data_dir`
   using `plot_file_pattern`. Set to FALSE to skip.
 
 - observation_codes:
@@ -93,13 +98,38 @@ process_openforis_census(
   Path to the stem-status code-list CSV. If NULL, auto-detected from
   `codes_dir`. Set to FALSE to skip.
 
+- recruit_file:
+
+  Path(s) to the recruit xlsx of the remeasure format (`recrue.xlsx`).
+  If NULL, auto-detected from `data_dir`. Set to FALSE to skip.
+
 - tree_file_pattern:
 
   Glob pattern to find the tree xlsx in `data_dir` (default `"arbre*"`).
 
+- recruit_file_pattern:
+
+  Glob pattern to find the recruit xlsx in `data_dir` (default
+  `"recrue*"`).
+
 - plot_file_pattern:
 
   Glob pattern to find the plot xlsx in `data_dir` (default `"plot*"`).
+  Several devices give several rows for a plot: the census is dated from
+  its first day.
+
+- format:
+
+  `"auto"` (default: remeasure if a recruit file is found or the tree
+  file has the remeasure-form columns, legacy otherwise), `"remeasure"`
+  or `"legacy"`.
+
+- carry_forward:
+
+  Remeasure format only. If TRUE (default), the previous POM, light,
+  observations and observations on the diameter measurement are recorded
+  for this census on live stems whose "changed?" answer is not "yes" and
+  that have no new value.
 
 - team_leader:
 
@@ -119,7 +149,10 @@ process_openforis_census(
 
 - census:
 
-  Integer. Census number. If NULL, must be provided later.
+  Census number: one integer for every plot, a vector named by plot, or
+  a data frame with columns `plot_name` and `census` (plots of one
+  mission can be at different censuses). If NULL, must be provided
+  later.
 
 - specimen_prefix:
 
@@ -204,8 +237,11 @@ A list with components:
 
 - recruits:
 
-  Tibble of recruited individuals with wide-format measurements. NULL if
-  no recruits found.
+  Tibble of recruited individuals: plot_name, tag, taxonomy, quadrat and
+  specimen columns, for the Import Wizard. No measurements, positions or
+  multi-stem flags: those are in `measurements` (recruits included) and
+  `multi_stems`, and importing them here too would store each value
+  twice, without a census link. NULL if no recruits found.
 
 - measurements:
 
@@ -232,10 +268,10 @@ A list with components:
 
 - all_stems:
 
-  Tibble in the same wide format as `recruits` but covering every stem
-  in the dataset (recruits and existing individuals alike). Useful for
-  bulk imports or cross-census checks where you need all stems in one
-  table.
+  Tibble covering every stem in the dataset (recruits and existing
+  individuals alike): the identity columns of `recruits` plus positions,
+  multi-stem flags and wide-format measurements. The table for the
+  Feature Wizard's full census import, or for cross-census checks.
 
 - duplicated_stems:
 
@@ -247,11 +283,63 @@ A list with components:
   [`warning()`](https://rdrr.io/r/base/warning.html) is also raised when
   duplicates are found.
 
+- lost_tag_zeros:
+
+  Tibble of plots whose recruit tags reach `.11` (or `.21`, ...) with no
+  `.10` (or `.20`), with the one-digit tags each may have been read as -
+  see
+  [`.lost_tag_zeros()`](https://umr-amap.github.io/cafriplotsR/reference/dot-lost_tag_zeros.md).
+  Tags are read as text, so this only fires for cells stored as numbers
+  in the workbook. Zero rows when clean.
+
+- new_stems:
+
+  Remeasure format: recruits recorded as a new stem of an existing tree
+  (`new_stem = "yes"`), with plot_name, tag and main_stem_tag, to link
+  to their tree. NULL if none.
+
+- dropped_specimens:
+
+  Remeasure format: specimen numbers left on stems not marked as
+  collected (`any_voucher` not 1), dropped from the specimen list. NULL
+  if none.
+
+- carried_forward:
+
+  Remeasure format: number of live stems whose previous POM, light,
+  observations and observations on the measurement were recorded for
+  this census.
+
+- format:
+
+  The export layout read: "remeasure" or "legacy".
+
 - summary:
 
   List with counts: n_plots, n_recruits, n_existing, n_measurements,
   n_specimens, n_multi_stem_groups, n_all_stems, n_duplicated_stems,
   trait_names.
+
+## Details
+
+Two export layouts are read (`format`):
+
+- **remeasure** (the standard since the Bouamir census of November
+  2026): the trees already tagged in `arbre.xlsx` (tag in `arbre`), the
+  recruits in `recrue.xlsx` (tag in `tag`, with `nearest_tree`,
+  `new_stem` and `main_stem_tag`). The form shows the previous light,
+  observations and POM and asks whether they changed; with
+  `carry_forward = TRUE` the previous value is recorded for this census
+  when it did not. The specimen number is `specimen_number`, kept only
+  where `any_voucher` is 1.
+
+- **legacy**: one tree table, recruits marked by `state` and tagged in
+  `label_recrut`.
+
+Two teams working on the same plots with two devices give one export per
+device: give their folders to `data_dir` (or their files to `tree_file`,
+`recruit_file` and `plot_file`) and they are read together. A tag
+entered on both devices is reported in `duplicated_stems`.
 
 ## Examples
 
@@ -266,6 +354,18 @@ result <- process_openforis_census(
   census = 2,
   specimen_prefix = "PIRD"
 )
+
+# Remeasure form, two teams on two devices:
+result <- process_openforis_census(
+  data_dir = c("path/to/mission/plot/tablette/export/",
+               "path/to/mission/plot/telephone/export/"),
+  codes_dir = "path/to/openforis/",
+  census = data.frame(plot_name = c("bouamir001", "bouamir010"),
+                      census = c(4, 2)),
+  specimen_prefix = "PIRD"
+)
+result$new_stems          # recruits to link to an existing tree
+result$dropped_specimens  # numbers on stems not collected
 
 # Or specify files individually:
 result <- process_openforis_census(

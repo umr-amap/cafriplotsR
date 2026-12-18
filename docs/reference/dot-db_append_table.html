@@ -11,7 +11,7 @@ statements instead."><meta property="og:image" content="https://umr-amap.github.
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,8 +69,8 @@ statements instead.</p>
 
 <dt id="arg-chunk-size">chunk_size<a class="anchor" aria-label="anchor" href="#arg-chunk-size"></a></dt>
 <dd><p>Integer or NULL. Rows per `INSERT`. When NULL (the
-default) it is derived from the column count so a chunk stays under
-PostgreSQL's limit of 65535 bound parameters per statement.</p></dd>
+default) it is derived from the column count so a chunk binds at most
+7000 parameters (see Details).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -97,6 +97,11 @@ row, because one round trip per row against a remote managed instance turns
 a ten-thousand-row import into minutes of latency. Within a chunk the
 placeholders are laid out column-major, so the parameter list can be built
 with one `as.list()` per column instead of a per-cell loop.</p>
+<p>A chunk binds at most 7000 parameters, well below the 65535 the protocol
+allows. libpq treats any ParameterDescription message over 30000 bytes
+(4 bytes per parameter) as corrupt. It fails with
+`lost synchronization with server: got message type "t"` and drops the
+connection, which also loses any open transaction.</p>
 <p>Columns are matched to the table by name, as `dbWriteTable()` does, so the
 order of columns in `data` does not matter. Nothing is quoted by hand:
 values travel as bound parameters, which also removes the injection surface

@@ -17,7 +17,7 @@ transaction."><meta property="og:image" content="https://umr-amap.github.io/cafr
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,7 +93,11 @@ id_individuals, tag and plot_name.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Rows whose parent cannot be resolved are left ungrouped and reported;
+    <p><code>main_stem_parent_tag</code>, when present, names a tag of the plot this one
+is nested in and takes precedence: the stem, and every stem of its
+multi-stem group, points at the main stem in the parent plot (see
+<code><a href="dot-resolve_main_stems.html">.resolve_main_stems</a></code>).</p>
+<p>Rows whose parent cannot be resolved are left ungrouped and reported;
 <code><a href="validate_individual_data.html">validate_individual_data</a></code> flags them as errors beforehand.</p>
     </div>
 

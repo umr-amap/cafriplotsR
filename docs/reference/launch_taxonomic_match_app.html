@@ -13,7 +13,7 @@ and export functionality."><meta property="og:image" content="https://umr-amap.g
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,9 +55,10 @@ and export functionality.</p>
 <span>  data <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  name_column <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  language <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fr"</span>, <span class="st">"en"</span><span class="op">)</span>,</span>
-<span>  max_suggestions <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>  max_suggestions <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  mode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interactive"</span>, <span class="st">"batch"</span><span class="op">)</span>,</span>
-<span>  launch.browser <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  launch.browser <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  project_dir <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -82,8 +83,9 @@ containing taxonomic names. If NULL, user will select interactively.</p></dd>
 
 
 <dt id="arg-max-suggestions">max_suggestions<a class="anchor" aria-label="anchor" href="#arg-max-suggestions"></a></dt>
-<dd><p>Integer, maximum number of fuzzy match suggestions
-to show per unmatched name. Default: 10</p></dd>
+<dd><p>Integer, most suggestions listed per name in the
+Review tab. Which ones are listed is set by the similarity slider; this
+only caps a long list. At most 50 are fetched. Default: 20</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
@@ -96,6 +98,14 @@ to show per unmatched name. Default: 10</p></dd>
 <dd><p>Logical, whether to launch app in browser.
 Default: TRUE</p></dd>
 
+
+<dt id="arg-project-dir">project_dir<a class="anchor" aria-label="anchor" href="#arg-project-dir"></a></dt>
+<dd><p>Character, folder where projects are saved. Default
+(`NULL`): a `taxo_projects` folder under
+`tools::R_user_dir("CafriplotsR", "data")`, which stays the same
+whatever the working directory, so that projects are listed again on the
+next launch.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -104,17 +114,42 @@ Default: TRUE</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>## Workflow</p>
-<p>1. **Database Connection**: Login with database credentials (within the app)
-2. **Data Input**: Upload an Excel or CSV file, paste names, or provide an R data.frame
-3. **Column Selection**: Choose column containing taxonomic names
-4. **Auto Matching**: Automatic matching using hierarchical strategy:
+<p>After logging in (within the app), the app takes you through one step at a
+time. A step bar at the top shows where you are; Back and Next move between
+steps, and Next stays greyed out, with the reason beside it, until the
+current step is done. Steps already visited can be reopened from the step
+bar.</p>
+<p>1. **Data**: Upload an Excel or CSV file, or paste names. Skipped when
+   `data` is given.
+2. **Names**: Choose the column holding the taxon names (or the genus and
+   epithet columns), with a preview of what will be looked up.
+3. **Settings**: Check the similarity threshold (a percentage) and, where
+   the database offers more than one, the backbone whose names appear in
+   the output. A summary lists everything the run will use, next to the
+   button that starts it. The matching uses a hierarchical strategy:
    - Exact match on full name
    - Genus-constrained fuzzy match (searches species within matched genera)
    - Full database fuzzy match (last resort)</p>
-<p>The similarity threshold is set on the Auto Match tab itself, as a
-   percentage, and can be changed between runs.
-5. **Review** (Phase 4): Manually review unmatched names with suggestions
-6. **Export**: Download results in Excel, CSV, or RDS format</p>
+<p>Changing a setting after a run marks its results out of date: the later
+   steps stay closed until the matching is run again.
+4. **Review**: Manually review unmatched names with suggestions (optional)
+5. **Export**: Download results in Excel, CSV, or RDS format
+6. **Traits**: Optionally add trait data (not offered offline)</p>
+<p>## Projects</p>
+<p>Starting the matching creates a project: a single `.cafritaxo` file (an
+SQLite database) holding the names as loaded, the settings, the matching
+results, every review decision, and the checkpoint of a run that was
+interrupted. Reopening it puts all of these back and returns to the step
+the work was left at; an interrupted run resumes from its checkpoint when
+Start is clicked.</p>
+<p>- **Locally**, the project is saved as you work, in `project_dir`, and
+  listed under *Continue a project* on the first step at the next launch.
+- **On the hosted app**, nothing is kept on the server: download the
+  project from the bar at the top of the page, and open the file on the
+  first step to carry on. The bar says when there are changes not yet
+  downloaded.</p>
+<p>A project file can be moved between computers, and between the local and
+the hosted app.</p>
 <p>## Match Quality</p>
 <p>The app uses the new `match_taxonomic_names()` function which provides:
 - Intelligent genus-constrained fuzzy matching
@@ -158,8 +193,8 @@ Default: TRUE</p></dd>
 <span class="r-in"><span><span class="co"># Launch in French</span></span></span>
 <span class="r-in"><span><span class="fu">launch_taxonomic_match_app</span><span class="op">(</span>language <span class="op">=</span> <span class="st">"fr"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Show more suggestions per name</span></span></span>
-<span class="r-in"><span><span class="fu">launch_taxonomic_match_app</span><span class="op">(</span>max_suggestions <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># List up to 40 suggestions per name</span></span></span>
+<span class="r-in"><span><span class="fu">launch_taxonomic_match_app</span><span class="op">(</span>max_suggestions <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

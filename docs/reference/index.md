@@ -221,6 +221,8 @@ Add new plots, individuals, traits, specimens, and taxa to the database
   : Add one or more citations to table_citations
 - [`add_entry_taxa()`](https://umr-amap.github.io/cafriplotsR/reference/add_entry_taxa.md)
   : Add new entry to taxonomic table
+- [`add_taxa_from_backbones()`](https://umr-amap.github.io/cafriplotsR/reference/add_taxa_from_backbones.md)
+  : Add many taxa at once from the taxonomic backbones
 - [`add_growth_form_taxa()`](https://umr-amap.github.io/cafriplotsR/reference/add_growth_form_taxa.md)
   : Add growth forms to a single taxa
 - [`add_person_to_db()`](https://umr-amap.github.io/cafriplotsR/reference/add_person_to_db.md)
@@ -254,6 +256,8 @@ Update existing records and safely delete data with cascade handling
 
 - [`update_records()`](https://umr-amap.github.io/cafriplotsR/reference/update_records.md)
   : Update records with optional single-record comparison display
+- [`link_same_tree()`](https://umr-amap.github.io/cafriplotsR/reference/link_same_tree.md)
+  : Link the rows of two plots that record the same trees
 - [`update_dico_name()`](https://umr-amap.github.io/cafriplotsR/reference/update_dico_name.md)
   : Update taxonomic data
 - [`update_dico_name_batch()`](https://umr-amap.github.io/cafriplotsR/reference/update_dico_name_batch.md)
@@ -703,6 +707,8 @@ database usage
   : What the recorded data says about census links, feature by feature
 - [`generate_specimen_labels()`](https://umr-amap.github.io/cafriplotsR/reference/generate_specimen_labels.md)
   : Generate printable specimen labels (A4 sticker sheets)
+- [`generate_herbarium_labels()`](https://umr-amap.github.io/cafriplotsR/reference/generate_herbarium_labels.md)
+  : Generate classical herbarium labels (6 per A4 page)
 
 ## Administration & Permissions
 
@@ -760,8 +766,12 @@ User management, database permissions, backup, and migration utilities
   : Check Hierarchy Consistency
 - [`check_plot_hierarchy_consistency()`](https://umr-amap.github.io/cafriplotsR/reference/check_plot_hierarchy_consistency.md)
   : Check plot hierarchy consistency
+- [`check_nested_stem_links()`](https://umr-amap.github.io/cafriplotsR/reference/check_nested_stem_links.md)
+  : Check the links between stems of nested plots
 - [`check_table_idtax_staleness()`](https://umr-amap.github.io/cafriplotsR/reference/check_table_idtax_staleness.md)
   : Check table_idtax Staleness
+- [`check_same_tree_links()`](https://umr-amap.github.io/cafriplotsR/reference/check_same_tree_links.md)
+  : Check the links between rows of the same tree
 - [`get_table_idtax_metadata()`](https://umr-amap.github.io/cafriplotsR/reference/get_table_idtax_metadata.md)
   : Get table_idtax Metadata
 - [`print_user_access_summary()`](https://umr-amap.github.io/cafriplotsR/reference/print_user_access_summary.md)

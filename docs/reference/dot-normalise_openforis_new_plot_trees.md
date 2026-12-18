@@ -31,5 +31,5 @@ unchanged.
 
 ## Value
 
-Data frame with normalised column names, plus `plot_name` and a numeric
-`tag`.
+Data frame with normalised column names, plus `plot_name` and `tag`, a
+normalised label (`"22.10"` stays apart from `"22.1"`).

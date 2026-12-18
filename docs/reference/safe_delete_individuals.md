@@ -24,7 +24,8 @@ safe_delete_individuals(
   con = NULL,
   dry_run = TRUE,
   force = FALSE,
-  verbose = TRUE
+  verbose = TRUE,
+  linked_individuals = c("stop", "detach")
 )
 ```
 
@@ -64,9 +65,41 @@ safe_delete_individuals(
 
   Logical. Show detailed progress? Default TRUE.
 
+- linked_individuals:
+
+  Character. What to do about individuals outside the deletion set whose
+  `stem_grouping`, `id_n_previous` or `id_n_reference` names a deleted
+  one: `"stop"` (default) or `"detach"`.
+
 ## Value
 
 List with deletion summary (invisible)
+
+## Individuals pointing at the deleted ones
+
+`data_individuals.stem_grouping` holds the `id_n` of the main stem,
+which may be in another plot: a small tree can be a secondary stem of a
+tree of the 1 ha plot its own plot is nested in. `id_n_previous`, where
+the column exists, holds the `id_n` the same stem had before.
+`id_n_reference`, where the column exists, holds the `id_n` of the row
+that stands for the same tree in another inventory (an observatory row
+naming its permanent-plot row). Deleting the individual they name would
+leave them pointing at nothing, and `linked_individuals` decides what
+happens instead:
+
+- `"stop"`:
+
+  (default) Refuse while any individual outside the deletion set points
+  into it, and name them.
+
+- `"detach"`:
+
+  Keep them and clear the pointer. They are listed in
+  `summary$detached`. For a deleted reference, every row of its tree is
+  cut loose; none is promoted to reference.
+
+A dry run reports them either way. Only individuals this account can
+read are seen: run it with access to the nested plots too.
 
 ## Examples
 

@@ -5,7 +5,13 @@ Lookup Matcher Module - Server
 ## Usage
 
 ``` r
-mod_lookup_matcher_server(id, invalid_values, con, people_cols_override = NULL)
+mod_lookup_matcher_server(
+  id,
+  invalid_values,
+  con,
+  people_cols_override = NULL,
+  reset = NULL
+)
 ```
 
 ## Arguments
@@ -29,6 +35,11 @@ mod_lookup_matcher_server(id, invalid_values, con, people_cols_override = NULL)
   column names that should be treated as people columns (allow_add_new =
   TRUE). Useful when the caller already knows which columns are people
   columns and wants to bypass auto-detection.
+
+- reset:
+
+  Optional reactive (e.g. a counter): each time it changes, the applied
+  matches are cleared, so the caller can start a new matching round.
 
 ## Value
 

@@ -40,5 +40,5 @@ database as it was rather than half-populated.
 ## Value
 
 List with \`success\`, \`dry_run\`, counts (\`n_census_records\`,
-\`n_recruits\`, \`n_stem_grouping\`, \`n_measurements\`) and a
-\`message\`.
+\`n_recruits\`, \`n_stem_grouping\`, \`n_graduated\`,
+\`n_measurements\`) and a \`message\`.

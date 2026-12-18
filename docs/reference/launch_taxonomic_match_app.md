@@ -12,9 +12,10 @@ launch_taxonomic_match_app(
   data = NULL,
   name_column = NULL,
   language = c("fr", "en"),
-  max_suggestions = 10,
+  max_suggestions = 20,
   mode = c("interactive", "batch"),
-  launch.browser = TRUE
+  launch.browser = TRUE,
+  project_dir = NULL
 )
 ```
 
@@ -37,8 +38,9 @@ launch_taxonomic_match_app(
 
 - max_suggestions:
 
-  Integer, maximum number of fuzzy match suggestions to show per
-  unmatched name. Default: 10
+  Integer, most suggestions listed per name in the Review tab. Which
+  ones are listed is set by the similarity slider; this only caps a long
+  list. At most 50 are fetched. Default: 20
 
 - mode:
 
@@ -50,6 +52,13 @@ launch_taxonomic_match_app(
 
   Logical, whether to launch app in browser. Default: TRUE
 
+- project_dir:
+
+  Character, folder where projects are saved. Default (\`NULL\`): a
+  \`taxo_projects\` folder under \`tools::R_user_dir("CafriplotsR",
+  "data")\`, which stays the same whatever the working directory, so
+  that projects are listed again on the next launch.
+
 ## Value
 
 Invisibly returns NULL. The app runs until user closes it.
@@ -58,18 +67,47 @@ Invisibly returns NULL. The app runs until user closes it.
 
 \## Workflow
 
-1\. \*\*Database Connection\*\*: Login with database credentials (within
-the app) 2. \*\*Data Input\*\*: Upload an Excel or CSV file, paste
-names, or provide an R data.frame 3. \*\*Column Selection\*\*: Choose
-column containing taxonomic names 4. \*\*Auto Matching\*\*: Automatic
-matching using hierarchical strategy: - Exact match on full name -
-Genus-constrained fuzzy match (searches species within matched genera) -
-Full database fuzzy match (last resort)
+After logging in (within the app), the app takes you through one step at
+a time. A step bar at the top shows where you are; Back and Next move
+between steps, and Next stays greyed out, with the reason beside it,
+until the current step is done. Steps already visited can be reopened
+from the step bar.
 
-The similarity threshold is set on the Auto Match tab itself, as a
-percentage, and can be changed between runs. 5. \*\*Review\*\* (Phase
-4): Manually review unmatched names with suggestions 6. \*\*Export\*\*:
-Download results in Excel, CSV, or RDS format
+1\. \*\*Data\*\*: Upload an Excel or CSV file, or paste names. Skipped
+when \`data\` is given. 2. \*\*Names\*\*: Choose the column holding the
+taxon names (or the genus and epithet columns), with a preview of what
+will be looked up. 3. \*\*Settings\*\*: Check the similarity threshold
+(a percentage) and, where the database offers more than one, the
+backbone whose names appear in the output. A summary lists everything
+the run will use, next to the button that starts it. The matching uses a
+hierarchical strategy: - Exact match on full name - Genus-constrained
+fuzzy match (searches species within matched genera) - Full database
+fuzzy match (last resort)
+
+Changing a setting after a run marks its results out of date: the later
+steps stay closed until the matching is run again. 4. \*\*Review\*\*:
+Manually review unmatched names with suggestions (optional) 5.
+\*\*Export\*\*: Download results in Excel, CSV, or RDS format 6.
+\*\*Traits\*\*: Optionally add trait data (not offered offline)
+
+\## Projects
+
+Starting the matching creates a project: a single \`.cafritaxo\` file
+(an SQLite database) holding the names as loaded, the settings, the
+matching results, every review decision, and the checkpoint of a run
+that was interrupted. Reopening it puts all of these back and returns to
+the step the work was left at; an interrupted run resumes from its
+checkpoint when Start is clicked.
+
+\- \*\*Locally\*\*, the project is saved as you work, in
+\`project_dir\`, and listed under \*Continue a project\* on the first
+step at the next launch. - \*\*On the hosted app\*\*, nothing is kept on
+the server: download the project from the bar at the top of the page,
+and open the file on the first step to carry on. The bar says when there
+are changes not yet downloaded.
+
+A project file can be moved between computers, and between the local and
+the hosted app.
 
 \## Match Quality
 
@@ -115,7 +153,7 @@ launch_taxonomic_match_app(
 # Launch in French
 launch_taxonomic_match_app(language = "fr")
 
-# Show more suggestions per name
-launch_taxonomic_match_app(max_suggestions = 20)
+# List up to 40 suggestions per name
+launch_taxonomic_match_app(max_suggestions = 40)
 } # }
 ```

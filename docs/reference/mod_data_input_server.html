@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,7 +42,13 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">mod_data_input_server</span><span class="op">(</span><span class="va">id</span>, provided_data <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">i18n</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">mod_data_input_server</span><span class="op">(</span></span>
+<span>  <span class="va">id</span>,</span>
+<span>  provided_data <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">i18n</span>,</span>
+<span>  restore <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  source_name <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -59,6 +65,16 @@
 
 <dt id="arg-i-n">i18n<a class="anchor" aria-label="anchor" href="#arg-i-n"></a></dt>
 <dd><p>Reactive returning shiny.i18n translator</p></dd>
+
+
+<dt id="arg-restore">restore<a class="anchor" aria-label="anchor" href="#arg-restore"></a></dt>
+<dd><p>Optional reactive returning names saved in a project: a list
+with `data` (data.frame) and `label` (where they first came from).</p></dd>
+
+
+<dt id="arg-source-name">source_name<a class="anchor" aria-label="anchor" href="#arg-source-name"></a></dt>
+<dd><p>Optional <code><a href="https://rdrr.io/pkg/shiny/man/reactiveVal.html" class="external-link">shiny::reactiveVal()</a></code>, kept set to the
+name of the file the data came from (or a label for pasted names).</p></dd>
 
 </dl></div>
     <div class="section level2">

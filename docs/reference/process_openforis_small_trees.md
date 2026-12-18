@@ -309,12 +309,15 @@ A list with components:
   m sub-quadrat, e.g. `"20_20_A"`), original_tax_name, idtax_n,
   tax_appendix, herbarium_nbe_char, herbarium_nbe_type, position_x,
   position_y, multi_stem, number_multi_stem, multi_tiges_id (tag of the
-  main stem, NA for the main stem itself). The two position columns are
-  part of the form but the small-tree protocol does not map stems, so in
-  practice they arrive empty. `herbarium_nbe_char` is repeated on every
-  individual identified as the species of a voucher, while
-  `herbarium_nbe_type` names each specimen once, on the individual it
-  was collected from. `idtax_n` is copied from the OpenForis
+  main stem, NA for the main stem itself), and, when a comment states it
+  (`"Tige principale : 258"`), main_stem_parent_tag: the tag of the main
+  stem in the **parent** plot, for a stem of a tree tagged there. The
+  two position columns are part of the form but not filled in it: the
+  positions of small trees are estimated separately and imported from
+  another source, so here they arrive empty. `herbarium_nbe_char` is
+  repeated on every individual identified as the species of a voucher,
+  while `herbarium_nbe_type` names each specimen once, on the individual
+  it was collected from. `idtax_n` is copied from the OpenForis
   `species_code` without being checked against the taxonomic backbone —
   see the note below.
 
@@ -362,6 +365,14 @@ A list with components:
 
   Tibble of rows sharing a plot + tag pair, or NULL. A
   [`warning()`](https://rdrr.io/r/base/warning.html) is also raised.
+  Tags are compared as written, so `22.10` and `22.1` are two stems.
+
+- lost_tag_zeros:
+
+  Tibble of tag series reaching `.11` with no `.10` - a `.10` stored as
+  a number in the workbook - see
+  [`.lost_tag_zeros()`](https://umr-amap.github.io/cafriplotsR/reference/dot-lost_tag_zeros.md).
+  Zero rows when clean.
 
 - oversized_stems:
 

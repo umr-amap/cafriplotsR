@@ -49,7 +49,11 @@ database. Includes validation to ensure foreign key references exist.
 
 ## Value
 
-Invisibly returns the data that was (or would be) added
+Invisibly returns the data that was (or would be) added, with three
+attributes describing the outcome: \`n_existing\` (links of the batch
+already in the database, skipped), \`n_added\` (links actually written;
+0 in a dry run or when validation fails) and \`validation_errors\`
+(character vector, empty when validation passed or was skipped).
 
 ## Details
 

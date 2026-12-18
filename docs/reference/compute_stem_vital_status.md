@@ -1,11 +1,11 @@
 # Compute stem vital status for specified individuals
 
 Derives a per-census vital status (`"alive"`, `"dead"`,
-`"presumed_dead"`, or `NA`) for each specified stem, applying the same
-evidence hierarchy and retroactive correction used in the bulk
-`workflow_stem_status.R`. Intended for incremental updates after new
-measurements or observations are added, and as a backend for the feature
-wizard Shiny app.
+`"presumed_dead"`, `"graduated"`, or `NA`) for each specified stem,
+applying the same evidence hierarchy and retroactive correction used in
+the bulk `workflow_stem_status.R`. Intended for incremental updates
+after new measurements or observations are added, and as a backend for
+the feature wizard Shiny app.
 
 ## Usage
 
@@ -89,8 +89,8 @@ A tibble with one row per individual \\\times\\ census:
 
 - `stem_vital_status`:
 
-  `"alive"`, `"dead"`, `"presumed_dead"`, or `NA` (before first
-  measurement)
+  `"alive"`, `"dead"`, `"presumed_dead"`, `"graduated"`, or `NA` (before
+  first measurement)
 
 - `missing`:
 
@@ -120,6 +120,15 @@ Returned invisibly when `add_data = TRUE` and `dry_run = FALSE`.
 If a stem is classified as `"presumed_dead"` at census *N* but has a
 recorded diameter at a later census *N+k*, that earlier status is
 corrected to `"alive"` (the stem was just temporarily unmeasured).
+
+## Stems recruited in the enclosing plot
+
+A small tree that passed 10 cm has a new row in the plot its own is
+nested in, naming the old one in `id_n_previous`. The old row is
+`"graduated"` at every census after its last measurement, whatever the
+rules above made of its absence. A census that ended before the
+recruitment gives `"alive"`: the stem was only missed there, unless it
+was explicitly recorded dead.
 
 ## Examples
 

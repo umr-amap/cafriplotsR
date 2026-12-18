@@ -1,9 +1,10 @@
 # Taxonomic Name Standardization App
 
 Main Shiny application for standardizing taxonomic names against the
-backbone database. This app provides a modern, modular interface for
-matching species names with intelligent fuzzy matching and manual review
-capabilities.
+backbone database. The user is taken through the work one step at a
+time: load the names, check the name column, check the settings and
+start the matching, review the names left unmatched, export, and
+optionally add traits.
 
 ## Usage
 
@@ -12,9 +13,10 @@ app_taxonomic_match(
   data = NULL,
   name_column = NULL,
   language = "fr",
-  max_suggestions = 10,
+  max_suggestions = 20,
   mode = "interactive",
-  pool_taxa = NULL
+  pool_taxa = NULL,
+  project_dir = NULL
 )
 ```
 
@@ -34,7 +36,7 @@ app_taxonomic_match(
 
 - max_suggestions:
 
-  Integer, maximum suggestions per name, default: 10
+  Integer, most suggestions listed per name in Review, default: 20
 
 - mode:
 
@@ -45,6 +47,13 @@ app_taxonomic_match(
 
   Optional connection pool for taxa database (will prompt for login if
   NULL)
+
+- project_dir:
+
+  Optional character, folder where projects are saved when the app runs
+  locally. Default: a folder under \`tools::R_user_dir("CafriplotsR",
+  "data")\`. Ignored when the app is served, where projects are only
+  kept for the session and downloaded.
 
 ## Value
 
