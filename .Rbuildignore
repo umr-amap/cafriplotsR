@@ -11,6 +11,7 @@
 \.docx$
 ^inst/sql$
 ^inst/public-access$
+^inst/email_template_.*\.md$
 ^inst/docs/PLAN_SECURITY_REMEDIATION.*$
 ^inst/docs/APD export.*\.txt$
 ^.*_review\.rds$
