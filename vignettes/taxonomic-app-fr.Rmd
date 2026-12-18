@@ -25,6 +25,9 @@ La fonction `launch_taxonomic_match_app()` fournit une application Shiny interac
 - Examiner manuellement les appariements incertains
 - Enrichir les données avec des traits au niveau de l'espèce depuis la base de données
 - Vérifier la provenance des noms taxonomiques auprès de référentiels externes (WCVP, APD)
+- Traiter une longue liste en plusieurs séances, sous forme de projet que l'on peut interrompre et reprendre plus tard
+
+L'application vous guide **une étape à la fois** : charger les noms, vérifier la colonne, vérifier les paramètres et lancer l'appariement, réviser, exporter, et éventuellement ajouter des traits. Chaque étape s'affiche seule, avec une courte explication en haut, pour que rien de ce qui modifie le résultat ne passe inaperçu avant le lancement de l'appariement.
 
 ## Prérequis
 
@@ -51,7 +54,7 @@ Depuis mars 2026, l'application peut être utilisée **sans aucun identifiant de
 
 - L'appariement automatique et les suggestions approximatives fonctionnent via un référentiel local en cache
 - La révision manuelle est entièrement fonctionnelle
-- L'onglet Enrichissement par les traits est masqué (nécessite une connexion active)
+- L'étape Traits n'est pas proposée (elle nécessite une connexion active)
 - Un badge **"Lecture seule"** est affiché tout au long de la session
 
 Le mode hors ligne prend tout son sens lorsque la base de données est inaccessible depuis l'endroit où vous travaillez. Il n'apparaît que si vous lancez l'application vous-même depuis R *et* qu'un cache a déjà été téléchargé. L'application hébergée ne le propose pas : le cache y résiderait sur le serveur et non sur votre machine — il ne résoudrait donc rien, et l'accès public couvre déjà le travail sans compte.
@@ -77,44 +80,60 @@ launch_taxonomic_match_app(language = "en")
 
 # Lister jusqu'à 40 suggestions par nom lors de la révision (20 par défaut)
 launch_taxonomic_match_app(max_suggestions = 40)
+
+# Conserver les projets dans un dossier de votre choix
+launch_taxonomic_match_app(project_dir = "D:/mes_projets/taxo")
 ```
 
-Le seuil d'appariement n'est **pas** un argument de lancement : il se règle dans l'onglet Appariement auto, en pourcentage, et peut être modifié d'une exécution à l'autre. Voir [Ajuster l'appariement approximatif](#ajuster-la-correspondance-approximative).
+Lorsque vous passez `data`, l'application saute la première étape et s'ouvre sur le choix de la colonne.
+
+Le seuil d'appariement n'est **pas** un argument de lancement : il se règle à l'étape Paramètres, en pourcentage, et peut être modifié d'une exécution à l'autre. Voir [Ajuster l'appariement approximatif](#ajuster-la-correspondance-approximative).
 
 ## Guide Étape par Étape
 
-### Phase 1 : Vue Initiale
+### Connexion
 
 Au premier lancement, vous verrez l'écran de connexion. Il propose les trois voies décrites dans les [Prérequis](#prérequis) : vos propres identifiants de base de données, le compte public en lecture seule, ou le référentiel taxonomique en cache (hors ligne).
 
 ![L'écran de connexion et les trois voies pour le franchir](images/app-stand-login.gif)
 
-Après vous être authentifié (ou avoir choisi le mode hors ligne), l'interface principale apparaît avec une barre latérale pour la configuration et des onglets pour les différentes phases du flux de travail :
+### Fonctionnement des étapes
 
-![Vue initiale de l'application](images/app-initial-view.gif)
+Une fois connecté, l'application affiche une étape à la fois :
 
-L'application utilise un **flux de travail par onglets** qui vous guide à travers chaque phase séquentiellement :
+1. **Données** : chargez vos noms
+2. **Noms** : choisissez la colonne qui les contient
+3. **Paramètres** : vérifiez les paramètres et lancez l'appariement
+4. **Révision** : lisez les résultats et révisez les noms restés non appariés
+5. **Exporter** : téléchargez le tableau standardisé
+6. **Traits** : ajoutez des traits d'espèces (facultatif ; non proposé hors ligne)
 
-1. **Appariement auto** — Appariement automatique
-2. **Révision** — Révision manuelle des noms non appariés
-3. **Exporter** — Téléchargement des résultats
-4. **Enrichir avec les traits** — Ajout de traits d'espèces (masqué en mode hors ligne)
+Trois éléments vous aident à vous repérer :
 
-### Phase 2 : Charger Vos Données
+- **La barre des étapes**, en haut, indique où vous en êtes. Les étapes terminées portent une coche. Vous pouvez cliquer sur une étape déjà visitée pour y revenir.
+- **Retour et Suivant**, en bas de la page, avancent d'une étape à la fois. **Suivant reste grisé tant que l'étape en cours n'est pas terminée**, et la raison est écrite à côté : *Chargez un fichier ou collez des noms pour continuer*, *Lancez l'appariement pour continuer*, etc.
+- **La barre de projet**, au-dessus de la barre des étapes, indique dans quel projet votre travail est enregistré. Voir [Projets : interrompre et reprendre plus tard](#projets).
 
-La première étape est de fournir vos données. L'application offre deux méthodes d'import :
+L'ordre compte. Les étapes qui précèdent l'appariement (données, noms, paramètres) en déterminent le résultat : vous les parcourez donc toutes avant de pouvoir le lancer. Les étapes qui le suivent (révision, export, traits) ne s'ouvrent qu'une fois des résultats obtenus.
 
-#### Import par Fichier (Par Défaut)
+### Étape 1 : Chargez vos noms
+
+La première étape propose deux entrées. À gauche, vous chargez de nouveaux noms ; à droite, sous **Reprendre un projet**, vous rouvrez un travail enregistré auparavant (voir [Projets](#projets)).
+
+Rien n'est apparié à cette étape. Vous ne faites que charger les noms.
+
+#### Import par fichier (par défaut)
 
 - **Charger un fichier Excel** en utilisant le navigateur de fichiers (supporte .xlsx, .xls) ; pour les fichiers multi-feuilles, vous pouvez sélectionner la feuille à utiliser
 - **Charger un fichier CSV**
-- **Utiliser des données R pré-chargées** (si vous avez passé le paramètre `data`)
 
 ![Interface de chargement des données](images/app-upload-data.gif)
 
 L'application affiche un aperçu de vos données chargées pour vérification. Les fichiers Excel sont lus avec `guess_max = 30000` pour améliorer la détection des types de colonnes sur les grands fichiers.
 
-#### Saisie Texte (Copier-Coller)
+Si vous avez passé `data` à `launch_taxonomic_match_app()`, cette étape est sautée et l'application s'ouvre sur l'étape 2.
+
+#### Saisie texte (copier-coller)
 
 Pour standardiser rapidement quelques noms, ou lorsque vous avez une liste copiée depuis une autre source, utilisez la méthode **Saisie texte** :
 
@@ -125,6 +144,7 @@ Pour standardiser rapidement quelques noms, ou lorsque vous avez une liste copi�
 3. Cliquez sur **"Charger les noms"** pour traiter la saisie
 
 **Séparateurs acceptés :**
+
 - Un nom par ligne (recommandé)
 - Séparés par virgule : `Lophira alata, Terminalia superba, Aucoumea klaineana`
 - Séparés par point-virgule : `Lophira alata; Terminalia superba; Aucoumea klaineana`
@@ -132,11 +152,11 @@ Pour standardiser rapidement quelques noms, ou lorsque vous avez une liste copi�
 
 L'application supprime automatiquement les lignes vides, les espaces superflus, et les doublons tout en préservant l'ordre. Une colonne unique nommée `taxon_name` est créée pour l'appariement.
 
-### Phase 3 : Sélectionner la/les Colonne(s) de Noms
+### Étape 2 : Vérifiez les noms à apparier
 
-Une fois les données chargées, vous avez deux options pour sélectionner les noms taxonomiques :
+Choisissez la colonne qui contient les noms de taxons. À droite, un **aperçu** liste les noms distincts tels qu'ils seront recherchés, avec leur nombre d'occurrences et le rang que l'application détecte pour chacun (espèce, genre seul, famille...). Vérifiez-le avant d'aller plus loin : sinon, une mauvaise colonne ne se découvre qu'après un appariement complet.
 
-#### Mode Colonne Unique (Par Défaut)
+#### Mode colonne unique (par défaut)
 
 Sélectionnez une colonne contenant le nom taxonomique complet :
 
@@ -144,22 +164,39 @@ Sélectionnez une colonne contenant le nom taxonomique complet :
 
 Le menu déroulant affiche toutes les colonnes disponibles de votre jeu de données. Choisissez celle contenant les noms d'espèces (généralement formatés comme "Genre espèce" ou "Genre espèce Auteur").
 
-#### Mode Colonnes Multiples
+#### Mode colonnes multiples
 
-Si vos données ont des colonnes séparées pour le genre, l'espèce et la famille, activez **"Utiliser plusieurs colonnes"** :
+Si vos données ont des colonnes séparées pour le genre, l'espèce et la famille, choisissez **"Colonnes multiples (genre, espèce, famille séparés)"** :
 
 ![Sélection de colonnes - mode multiple](images/app-column-select-multi.gif)
 
 L'application combine ces colonnes de manière hiérarchique :
+
 - Genre + espèce disponibles → "Genre espèce"
 - Genre uniquement → "Genre"
 - Famille uniquement → "Famille"
 
-Vous pouvez aussi optionnellement inclure une colonne d'auteur.
+La colonne d'espèce ne doit contenir que l'épithète (`kola`, et non `Garcinia kola`). Si la plupart de ses valeurs ressemblent à des noms complets, l'application vous prévient et suggère de passer en mode colonne unique.
 
-### Phase 4 : Appariement automatique
+#### Noms d'auteurs
 
-Cliquez sur le bouton **"Démarrer l'appariement"** pour commencer le processus d'appariement automatique.
+Cochez **Apparier avec les noms d'auteurs** uniquement si vos noms sont écrits avec leurs auteurs. L'application montre l'effet du choix sur un exemple, le nom *Afzelia africana Sm. ex Pers.* :
+
+- **Cochée** : l'auteur est comparé aussi. Lorsque plusieurs taxons portent le même nom (homonymes), celui dont l'auteur est le plus proche de *Sm. ex Pers.* est retenu, et les suggestions sont classées par auteur.
+- **Non cochée** : l'auteur est ignoré, et le nom est apparié sur *Afzelia africana* seul.
+
+Laissez-la décochée si vos noms n'ont pas d'auteur.
+
+### Étape 3 : Paramètres et appariement
+
+Cette étape réunit tout ce qui détermine le résultat de l'appariement, à côté du bouton qui le lance.
+
+À gauche, sous **Paramètres d'appariement** :
+
+- **Similarité minimale (%)** : le seuil des appariements approximatifs. Il vaut 60 % au départ. Voir [Ajuster l'appariement approximatif](#ajuster-la-correspondance-approximative).
+- **Noms dans les résultats** : le référentiel dont les noms remplissent `corrected_name`. Ce menu n'apparaît que si la base propose un référentiel autre que l'interne. Voir [Noms issus d'un autre référentiel](#noms-issus-dun-autre-référentiel).
+
+À droite, un récapitulatif **Prêt à lancer** reprend ce que l'appariement va utiliser : le nombre de noms uniques à apparier, le nombre de lignes, la colonne des noms, si les noms d'auteurs sont utilisés ou ignorés, le seuil de similarité et les noms dans les résultats. Relisez-le, puis cliquez sur **Démarrer l'appariement**.
 
 **Choix de la copie du référentiel.** Avant de démarrer, l'application peut demander s'il faut utiliser le référentiel taxonomique déjà en cache ou en télécharger une copie fraîche. La copie en cache est nettement plus rapide et convient à l'usage courant ; téléchargez une copie fraîche après l'ajout ou la révision de taxons dans la base, ou si vous ignorez l'âge de votre cache. La boîte de dialogue indique cet âge pour vous permettre de trancher.
 
@@ -176,33 +213,62 @@ Les niveaux 1 à 4 enregistrent tous `match_method = "exact"` ; le rang qui a ef
 
 ![Appariement en cours](images/app-matching-progress.png)
 
-La barre de progression affiche le statut en temps réel et comptabilise correctement les noms révisés manuellement dans le pourcentage d'avancement. La barre latérale affiche des statistiques en direct :
+Pendant l'appariement, un message de progression indique où il en est. Vous restez sur cette étape jusqu'à la fin : Retour, Suivant et la barre des étapes sont bloqués, de même que les paramètres, puisque l'appariement les utilise. Lorsqu'il s'exécute en arrière-plan, ce qui est le cas habituel, un bouton **Annuler** l'arrête ; le travail déjà fait est conservé, et relancer reprend à partir de là.
 
-- Nombre de appariements exacts
-- Nombre de appariements au niveau du genre
-- Nombre de appariements approximatifs
-- Nombre de noms non appariés
+**Lancer l'appariement crée un projet.** Dès lors, les noms, les paramètres, les résultats et vos décisions de révision sont enregistrés au fil du travail. Voir [Projets](#projets).
 
-**Point de reprise / checkpoint** : La progression de l'appariement est automatiquement sauvegardée dans un fichier temporaire. Si vous fermez accidentellement l'onglet du navigateur, rouvrir l'application proposera de reprendre là où vous vous étiez arrêté.
+À la fin de l'appariement, l'application passe d'elle-même à l'étape 4 et y affiche les résultats. Si vous revenez à cette étape, un **Résumé de l'appariement** sous le bouton rappelle les effectifs obtenus.
 
-### Phase 5 : Examiner les résultats de l'appariement
+#### Modifier un paramètre après un appariement
 
-À la fin de l'appariement, l'onglet Appariement auto affiche un **Résumé de l'appariement** : des effectifs, pas des lignes. Il indique comment s'est déroulée l'exécution, non ce qu'il est advenu de tel ou tel nom.
+Vous pouvez revenir à cette étape à tout moment et modifier le seuil, le référentiel des noms dans les résultats, la colonne des noms ou l'option des auteurs. Les résultats déjà calculés ne correspondent alors plus aux paramètres affichés. L'application le signale dans un encadré orange en haut de l'étape, et les étapes suivantes restent fermées jusqu'à ce que vous cliquiez de nouveau sur **Démarrer l'appariement**. Un export reflète ainsi toujours les paramètres affichés.
 
-![Résumé des résultats de l'appariement](images/app-matching-results.png)
+### Étape 4 : Résultats et révision
+
+L'application ouvre cette étape dès la fin de l'appariement. Le haut affiche un **Résumé de progression**. Il donne des effectifs, pas des lignes :
+
+![Résumé de progression après un appariement](images/app-matching-results.png)
 
 - **Total de noms uniques** soumis
 - **Appariements exacts**, avec leur part du total
 - **Appariements au niveau du genre**
 - **Appariements approximatifs**
-- **Nécessitant une révision** — affiché en orange dès que le chiffre dépasse zéro, avec un renvoi vers l'onglet Révision
+- **Révisés manuellement** : les noms que vous avez tranchés à la main, affichés dès qu'il y en a
+- **Nécessitant une révision** : les noms que l'appariement n'a pas su trancher
 
-Les résultats nom par nom ne sont pas dans cet onglet. Pour les consulter, deux endroits :
+La barre en dessous donne la part des noms désormais tranchés.
 
-- L'onglet **Révision**, qui vous fait parcourir un à un les noms que l'appariement n'a pas su trancher.
-- L'onglet **Exporter**, dont le tableau d'aperçu liste chaque ligne avec toutes ses colonnes — `corrected_name` (le nom à utiliser), `matched_name`, `match_method`, `match_score`, `idtax_n`, `is_synonym`, `accepted_name` et les autres. Voir [Comprendre les Colonnes de Sortie](#comprendre-les-colonnes-de-sortie) pour le contenu de chacune.
+En dessous, les noms restés non appariés sont présentés un à un pour révision :
 
-**Où sont les couleurs.** Les scores sont colorés sous forme de badges sur les cartes de l'onglet **Révision** — à côté de chaque suggestion approximative et de chaque résultat de recherche manuelle — et nulle part ailleurs. L'aperçu de l'onglet Exporter est un tableau ordinaire, sans coloration conditionnelle, et le Résumé de l'appariement ci-dessus ne contient aucun score individuel à colorer. Lisez les badges ainsi :
+![Interface de révision manuelle](images/app-review-interface.gif)
+
+**La révision est facultative.** Vous pouvez cliquer sur Suivant sans tout réviser ; la barre du bas indique alors combien de noms seront exportés sans appariement.
+
+Les résultats nom par nom ne sont pas présentés sous forme de tableau à cette étape. Pour voir chaque ligne avec toutes ses colonnes, passez à l'[étape Exporter](#étape-5-téléchargez-les-résultats), dont l'aperçu liste `corrected_name` (le nom à utiliser), `matched_name`, `match_method`, `match_score`, `idtax_n`, `is_synonym`, `accepted_name` et les autres. Voir [Comprendre les Colonnes de Sortie](#comprendre-les-colonnes-de-sortie) pour le contenu de chacune.
+
+La révision offre deux façons de trouver le bon nom.
+
+#### Panneau de suggestions approximatives
+
+Affiche des suggestions automatiques classées par similarité, avec des filtres :
+
+![Suggestions approximatives avec filtres](images/app-review-suggestions.gif)
+
+**Options de filtrage :**
+
+- **Similarité min. (%)** : Ajuster le seuil (30–100 %), en pourcentage comme le seuil de l'étape Paramètres. Il change seulement les suggestions affichées pour le nom en cours. Si aucune ne convient, baissez-le pour voir des noms moins ressemblants au vôtre. Le **?** à côté du curseur le rappelle dans l'application
+- **Filtre de niveau taxonomique** : Filtrer par Tous, Espèce, Genre, Famille, Ordre, Classe ou Infraspécifique
+
+Les suggestions sont toujours classées par score de similarité décroissant, la meilleure en premier. Le curseur choisit celles qui sont listées ; si plus de 20 le passent (faute de frappe dans un grand genre, seuil bas), les 20 meilleures sont affichées et une note le signale. Montez le curseur pour resserrer la liste, ou voyez `max_suggestions` plus bas pour changer cette limite.
+
+Chaque carte de suggestion affiche :
+
+- Nom avec badge de similarité coloré
+- Niveau taxonomique et famille
+- Information de synonymie si applicable
+- Bouton **Sélectionner** pour acceptation en un clic
+
+**Lire les couleurs.** Les scores sont colorés sous forme de badges sur les cartes de cette étape — à côté de chaque suggestion approximative et de chaque résultat de recherche manuelle — et nulle part ailleurs. L'aperçu de l'étape Exporter est un tableau ordinaire, sans coloration conditionnelle. Lisez les badges ainsi :
 
 - **Appariement exact (100 %)** : appariement parfait, pas de révision nécessaire
 - **Haute similarité (≥ 90 %, vert)** : très probablement correct, un coup d'œil suffit
@@ -212,35 +278,7 @@ Les résultats nom par nom ne sont pas dans cet onglet. Pour les consulter, deux
 
 Un nom apparié par `genus_constrained` mérite plus de confiance qu'un `fuzzy` de score équivalent : les candidats auxquels il a été comparé étaient restreints aux espèces d'un genre que l'application avait déjà reconnu.
 
-### Phase 6 : Révision Manuelle
-
-Pour les noms non appariés ou incertains, passez à l'onglet **"Révision"** pour réviser manuellement et choisir le bon nom :
-
-![Interface de révision manuelle](images/app-review-interface.gif)
-
-L'interface de révision fournit deux façons de trouver le bon nom :
-
-#### Panneau de Suggestions Approximatives
-
-Affiche des suggestions automatiques classées par similarité avec des options de filtrage avancées :
-
-![Suggestions approximatives avec filtres](images/app-review-suggestions.gif)
-
-**Options de filtrage :**
-
-- **Similarité min. (%)** : Ajuster le seuil (30–100 %), en pourcentage comme le champ de l'onglet Appariement auto. Il change seulement les suggestions affichées pour le nom en cours. Si aucune ne convient, baissez-le pour voir des noms moins ressemblants au vôtre. Le **?** à côté du curseur le rappelle dans l'application
-- **Filtre de niveau taxonomique** : Filtrer par Tous, Espèce, Genre, Famille, Ordre, Classe ou Infraspécifique
-
-Les suggestions sont toujours classées par score de similarité décroissant, la meilleure en premier. Le curseur choisit celles qui sont listées ; si plus de 20 le passent (faute de frappe dans un grand genre, seuil bas), les 20 meilleures sont affichées et une note le signale. Montez le curseur pour resserrer la liste, ou voyez `max_suggestions` plus bas pour changer cette limite.
-
-Chaque carte de suggestion affiche :
-
-- Nom avec badge de similarité coloré (vert ≥ 90 %, bleu ≥ 70 %, jaune ≥ 50 %, gris en dessous)
-- Niveau taxonomique et famille
-- Information de synonymie si applicable
-- Bouton **Sélectionner** pour acceptation en un clic
-
-#### Panneau de Recherche Manuelle
+#### Panneau de recherche manuelle
 
 Pour les noms sans bonnes suggestions, utilisez la recherche manuelle :
 
@@ -255,11 +293,11 @@ Pour les noms sans bonnes suggestions, utilisez la recherche manuelle :
 
 - Utilisez les boutons **Précédent/Passer/Suivant** pour parcourir les noms non appariés
 - Le compteur de progression affiche les noms révisés vs. restants
-- L'application mémorise vos sélections et met à jour automatiquement les résultats
+- Chaque décision est appliquée aussitôt aux résultats, et enregistrée dans le projet
 
-### Phase 7 : Exporter les Résultats
+### Étape 5 : Téléchargez les résultats
 
-Passez à l'onglet **"Exporter"** pour télécharger votre jeu de données standardisé :
+Cette étape exporte le tableau standardisé :
 
 ![Options d'export](images/app-export-options.gif)
 
@@ -269,7 +307,7 @@ Passez à l'onglet **"Exporter"** pour télécharger votre jeu de données stand
 - **CSV (.csv)** : Format tabulaire universel
 - **RDS (.rds)** : Format natif R préservant les types de données
 
-**Quelle colonne contient le nom à utiliser ?** `corrected_name`. L'onglet Exporter l'indique dans un encadré vert au-dessus de la description des colonnes, et [Quel nom utiliser ?](#quel-nom-utiliser) ci-dessous explique à quoi servent les autres colonnes de noms.
+**Quelle colonne contient le nom à utiliser ?** `corrected_name`. L'étape l'indique dans un encadré vert au-dessus de la description des colonnes, et [Quel nom utiliser ?](#quel-nom-utiliser) ci-dessous explique à quoi servent les autres colonnes de noms.
 
 **Colonnes sélectionnables.** Vos colonnes d'origine sont toujours incluses ; les trois groupes ci-dessous peuvent chacun être désactivés :
 
@@ -281,15 +319,17 @@ Les colonnes de référentiel ne constituent pas l'un de ces groupes : elles son
 
 **Ce que contient le fichier.** L'export Excel place les noms sur une feuille nommée `taxonomy`. Lorsque les noms proviennent d'un référentiel autre que l'interne, une seconde feuille nommée `citations` indique ce qu'il faut citer pour eux — voir [Citer le référentiel choisi](#citer-le-referentiel).
 
-**Descriptions des colonnes dans l'application.** À côté de l'aperçu, l'onglet Exporter liste chaque colonne standardisée présente dans vos résultats avec une description d'une ligne de son contenu — le même contenu que [Comprendre les Colonnes de Sortie](#comprendre-les-colonnes-de-sortie) ci-dessous. Seules les colonnes réellement présentes sont décrites : la liste reflète donc les options que vous avez choisies, et non tout ce que l'application sait produire. Vos propres colonnes d'entrée sont conservées mais pas décrites une à une, l'application n'en sachant rien.
+**Descriptions des colonnes dans l'application.** À côté de l'aperçu, l'étape liste chaque colonne standardisée présente dans vos résultats avec une description d'une ligne de son contenu — le même contenu que [Comprendre les Colonnes de Sortie](#comprendre-les-colonnes-de-sortie) ci-dessous. Seules les colonnes réellement présentes sont décrites : la liste reflète donc les options que vous avez choisies, et non tout ce que l'application sait produire. Vos propres colonnes d'entrée sont conservées mais pas décrites une à une, l'application n'en sachant rien.
 
 Un tableau de prévisualisation montre les données avant l'export avec des contrôles de pagination.
 
-Cet onglet exporte les **noms standardisés**. Si vous voulez aussi y attacher des traits, poursuivez avec la phase suivante, qui dispose de ses propres boutons de téléchargement.
+**Afficher le code R équivalent**, sous l'export, donne le code R qui reproduit l'appariement depuis la console, avec les paramètres utilisés par cette exécution.
 
-### Phase 8 : Enrichir les Données avec des Traits
+Cette étape exporte les **noms standardisés**. Si vous voulez aussi y attacher des traits, poursuivez avec l'étape suivante, qui dispose de ses propres boutons de téléchargement.
 
-Passez à l'onglet **"Enrichir avec les traits"** pour ajouter des traits au niveau de l'espèce à vos données appariées (nécessite une connexion à la base de données ; cet onglet est masqué en mode hors ligne) :
+### Étape 6 : Ajouter des traits (facultatif)
+
+Cette étape ajoute des traits au niveau de l'espèce à vos données appariées. Elle nécessite une connexion à la base de données : elle n'est donc pas proposée en mode hors ligne :
 
 ![Interface d'enrichissement des traits](images/app-enrich-data-interface.png)
 
@@ -318,24 +358,65 @@ Les données enrichies combinent vos taxons appariés avec les traits sélection
 
 **Note** : L'export enrichi crée une ligne par taxon unique, pas par ligne d'entrée. Les noms d'entrée sont concaténés avec des séparateurs pipe.
 
-#### Panneau Sources des Données
+#### Panneau Sources de données
 
-Un sous-onglet **Sources des données** liste toutes les citations de traits utilisées, avec le nombre de mesures par source. Cela vous aide à suivre la provenance des données pour votre analyse et à citer les sources correctement.
+Un sous-onglet **Sources de données** liste toutes les citations de traits utilisées, avec le nombre de mesures par source. Cela vous aide à suivre la provenance des données pour votre analyse et à citer les sources correctement.
 
 #### Télécharger les données enrichies
 
-Inutile de revenir à l'onglet Exporter : chaque sous-onglet de résultats porte son propre bouton de téléchargement vert.
+Inutile de revenir à l'étape Exporter : chaque sous-onglet de résultats porte son propre bouton de téléchargement vert.
 
 - **Télécharger format large** — une ligne par taxon, traits en colonnes
 - **Télécharger format long** — une ligne par taxon × trait, affiché uniquement lorsque des données au format long existent
 
-Les deux produisent un **fichier Excel** nommé `taxa_traits_wide_AAAAMMJJ.xlsx` ou `taxa_traits_long_AAAAMMJJ.xlsx`, daté du jour du téléchargement. Chaque fichier contient une feuille `traits` et, dès lors que des citations ont été collectées, une seconde feuille `citations` reprenant la provenance du panneau Sources des données — les sources voyagent ainsi avec les données au lieu de rester dans l'application.
+Les deux produisent un **fichier Excel** nommé `taxa_traits_wide_AAAAMMJJ.xlsx` ou `taxa_traits_long_AAAAMMJJ.xlsx`, daté du jour du téléchargement. Chaque fichier contient une feuille `traits` et, dès lors que des citations ont été collectées, une seconde feuille `citations` reprenant la provenance du panneau Sources de données — les sources voyagent ainsi avec les données au lieu de rester dans l'application.
 
-L'onglet Export et ces boutons répondent à deux questions différentes : l'Export vous rend vos lignes avec les noms standardisés, tandis que ceux-ci vous donnent le tableau de traits construit à partir d'eux, une ligne par taxon.
+L'étape Exporter et ces boutons répondent à deux questions différentes : l'export vous rend vos lignes avec les noms standardisés, tandis que ceux-ci vous donnent le tableau de traits construit à partir d'eux, une ligne par taxon.
+
+## Projets : interrompre et reprendre plus tard {#projets}
+
+Apparier une longue liste prend du temps : plus d'une heure pour 10 000 noms n'a rien d'exceptionnel. Un **projet** permet d'interrompre le travail et de le reprendre plus tard, avec les mêmes noms et les mêmes paramètres, sans tout recommencer.
+
+### Ce que contient un projet
+
+Un projet est créé lorsque vous cliquez sur **Démarrer l'appariement**. C'est un fichier unique, d'extension `.cafritaxo`, qui contient :
+
+- les noms tels que vous les avez chargés, et le nom du fichier dont ils proviennent
+- les paramètres : colonne des noms, option des auteurs, seuil de similarité, noms dans les résultats
+- les résultats de l'appariement
+- chacune de vos décisions de révision
+- l'avancement d'un appariement interrompu
+- l'étape que vous aviez atteinte
+
+Il porte le nom du fichier dont proviennent les noms, suivi de la date, par exemple `inventaire_2026-12-17`. La barre de projet, en haut de la page, affiche ce nom. Avant le premier appariement, elle indique qu'aucun projet n'existe encore.
+
+Si vous chargez d'autres noms, le projet ouvert reste tel qu'il a été enregistré, et le prochain appariement crée un nouveau projet.
+
+### Reprendre le travail
+
+À l'étape 1, le panneau **Reprendre un projet** offre deux chemins :
+
+- **La liste des projets enregistrés** : chacun indique son nom, la date de sa dernière modification, le nombre de noms qu'il contient et le nombre restant à réviser. Cliquez sur **Ouvrir**. **Supprimer** efface le fichier de votre ordinateur, après confirmation.
+- **Ouvrir un fichier de projet (.cafritaxo)** : un fichier choisi sur votre ordinateur, par exemple téléchargé depuis l'application hébergée ou envoyé par un collègue.
+
+Rouvrir un projet restaure les noms, les paramètres, les résultats et les décisions de révision, et vous ramène à l'étape où vous vous étiez arrêté.
+
+### Un appariement interrompu
+
+Un appariement s'arrête si vous fermez l'onglet du navigateur, quittez R ou perdez la connexion. L'avancement est enregistré toutes les 20 secondes et à l'arrêt : vous perdez au plus les dernières secondes de travail. Rouvrez le projet, allez à l'étape Paramètres et cliquez sur **Démarrer l'appariement** : l'application propose de reprendre là où l'appariement s'est arrêté, ou de recommencer depuis le début.
+
+### En local et sur l'application hébergée
+
+L'endroit où le projet est enregistré dépend de l'endroit où tourne l'application.
+
+- **En local** (lancée depuis R) : le projet est **enregistré automatiquement sur votre ordinateur** au fil du travail, et listé sous *Reprendre un projet* au prochain lancement. Le dossier est fixé par l'argument `project_dir` ; par défaut, c'est un dossier `taxo_projects` sous `tools::R_user_dir("CafriplotsR", "data")`, qui ne dépend pas de votre répertoire de travail. **Télécharger une copie**, dans la barre de projet, enregistre le fichier ailleurs, par exemple pour l'envoyer à quelqu'un.
+- **Sur l'application hébergée** : le serveur ne conserve pas les projets. Ils sont supprimés lorsque vous fermez la page. Utilisez **Télécharger le projet**, dans la barre de projet, pour garder votre travail. Lorsque des modifications n'ont pas encore été téléchargées, la barre le signale et le bouton passe à l'orange. Pour reprendre plus tard, ouvrez le fichier téléchargé à l'étape 1.
+
+Un fichier de projet peut passer d'un ordinateur à l'autre, et de l'application locale à l'application hébergée : un projet commencé sur l'application hébergée peut être terminé en local, et inversement.
 
 ## Comprendre les Colonnes de Sortie
 
-Vos colonnes d'origine sont toujours conservées. L'application ajoute les colonnes ci-dessous — les mêmes descriptions sont affichées dans l'application elle-même, à côté du tableau d'aperçu de l'onglet Exporter : vous n'avez donc pas à revenir ici pour les lire.
+Vos colonnes d'origine sont toujours conservées. L'application ajoute les colonnes ci-dessous — les mêmes descriptions sont affichées dans l'application elle-même, à côté du tableau d'aperçu de l'étape Exporter : vous n'avez donc pas à revenir ici pour les lire.
 
 ### Quel nom utiliser ? {#quel-nom-utiliser}
 
@@ -385,8 +466,8 @@ Le choix de WCVP répète en outre ces quatre colonnes sous les noms `wcvp_taxon
 | `exact` | Le nom a été trouvé tel quel dans le référentiel. Les quatre niveaux exacts renvoient tous `exact` — voir la note ci-dessous |
 | `genus_constrained` | Le genre a été reconnu : l'appariement approximatif a donc été restreint aux espèces de ce genre. C'est généralement le résultat approximatif le plus fiable |
 | `fuzzy` | Appariement approximatif sur l'ensemble du référentiel, utilisé lorsque le genre n'a pas été reconnu |
-| `manual` | Vous avez choisi ce nom vous-même dans l'onglet Révision |
-| `unresolved` | Vous avez marqué ce nom comme impossible à résoudre dans l'onglet Révision |
+| `manual` | Vous avez choisi ce nom vous-même à l'étape Révision |
+| `unresolved` | Vous avez marqué ce nom comme impossible à résoudre à l'étape Révision |
 | `no_match` | L'appariement automatique n'a rien trouvé et le nom n'a pas encore été révisé |
 
 **Le niveau exact n'est pas consigné dans `match_method`.** Les quatre niveaux exacts — espèce, genre, famille et rang supérieur — écrivent tous `exact`. Celui qui s'est appliqué est consigné séparément dans `tax_level` (`genus`, `family`, `order`, `higher`) : consultez donc cette colonne plutôt que d'attendre `exact_species` ou `exact_genus`, que l'application ne produit jamais.
@@ -415,7 +496,7 @@ launch_taxonomic_match_app(language = "fr")
 
 ### Noms issus d'un autre référentiel
 
-L'application peut optionnellement restituer les résultats dans les termes d'un référentiel externe plutôt que du référentiel interne — le **World Checklist of Vascular Plants (WCVP)**, maintenu par les Royal Botanic Gardens de Kew, l'**African Plant Database (APD)**, ou tout autre référentiel que la base de données taxa déclare comme source de noms. Un menu **"Noms dans les résultats"** apparaît dans la barre latérale, listant le référentiel interne et tous ceux qui sont disponibles ; il est absent lorsque la base n'en propose aucun, ainsi qu'en mode hors ligne, où aucun lien ne peut être suivi.
+L'application peut optionnellement restituer les résultats dans les termes d'un référentiel externe plutôt que du référentiel interne — le **World Checklist of Vascular Plants (WCVP)**, maintenu par les Royal Botanic Gardens de Kew, l'**African Plant Database (APD)**, ou tout autre référentiel que la base de données taxa déclare comme source de noms. Un menu **"Noms dans les résultats"** apparaît à l'étape Paramètres, listant le référentiel interne et tous ceux qui sont disponibles ; il est absent lorsque la base n'en propose aucun, ainsi qu'en mode hors ligne, où aucun lien ne peut être suivi.
 
 Ce choix ne modifie pas l'appariement lui-même — les noms sont toujours appariés d'abord au référentiel interne — mais il change ce que rapporte la sortie. Choisir un référentiel ajoute quatre colonnes :
 
@@ -456,24 +537,24 @@ Dans `query_citations()`, les lignes de référentiel portent `source = "backbon
 
 ### Ajuster l'appariement approximatif {#ajuster-la-correspondance-approximative}
 
-La sensibilité de l'appariement se règle avec le champ **Similarité minimale (%)**, en haut de l'onglet Appariement auto, à côté du bouton Démarrer l'appariement. Sa valeur initiale est de **60 %**.
+La sensibilité de l'appariement se règle avec le champ **Similarité minimale (%)**, à l'étape Paramètres, à côté du bouton Démarrer l'appariement. Sa valeur initiale est de **60 %**.
 
-Des valeurs plus basses ratissent plus large mais peuvent inclure des faux positifs ; des valeurs plus élevées sont plus conservatrices mais laissent davantage de noms à réviser à la main. Le champ étant placé juste à côté du bouton, la bonne façon de s'en servir est d'exécuter, de lire les statistiques dans la barre latérale, d'ajuster puis de relancer sur la même liste — une décision prise au vu des noms que vous avez sous les yeux, plutôt que fixée à l'avance.
+Des valeurs plus basses ratissent plus large mais peuvent inclure des faux positifs ; des valeurs plus élevées sont plus conservatrices mais laissent davantage de noms à réviser à la main. Le champ étant placé juste à côté du bouton, la bonne façon de s'en servir est d'exécuter, de lire les effectifs à l'étape suivante, de revenir, d'ajuster puis de relancer sur la même liste — une décision prise au vu des noms que vous avez sous les yeux, plutôt que fixée à l'avance.
 
 Le seuil réellement utilisé par chaque exécution est conservé avec elle : il figure dans le script généré sous **Afficher le code R équivalent**, de sorte qu'une exécution reste reproductible sans que vous ayez à noter la valeur.
 
-Ce même seuil sert de valeur initiale au curseur **Similarité min. (%)** de l'onglet Révision, qui filtre les suggestions proposées. Déplacer l'un ne déplace pas l'autre : le curseur de révision sert à élargir ou restreindre ce qui vous est montré pour un nom donné.
+Le curseur **Similarité min. (%)** de l'étape Révision est un réglage distinct. Il vaut lui aussi 60 % au départ, quel que soit le seuil utilisé par l'appariement, et ne filtre que les suggestions affichées pour le nom en cours de révision. Déplacer l'un ne déplace pas l'autre : le curseur de révision sert à élargir ou restreindre ce qui vous est montré pour un nom donné.
+
+Modifier le seuil après un appariement rend les résultats obsolètes : les étapes suivantes se ferment jusqu'à ce que l'appariement soit relancé (voir [Modifier un paramètre après un appariement](#modifier-un-paramètre-après-un-appariement)).
 
 ### Augmenter les Suggestions
 
-Lister plus de suggestions par nom dans l'onglet Révision (le curseur de similarité choisit lesquelles ; ce paramètre ne fait que limiter une longue liste, et 50 au plus sont récupérées) :
+Lister plus de suggestions par nom à l'étape Révision (le curseur de similarité choisit lesquelles ; ce paramètre ne fait que limiter une longue liste, et 50 au plus sont récupérées) :
 
 ```{r}
 # Lister jusqu'à 40 suggestions au lieu des 20 par défaut
 launch_taxonomic_match_app(max_suggestions = 40)
 ```
-
-Vous pouvez aussi ajuster ceci de manière interactive dans l'onglet Révision en utilisant le curseur.
 
 ### Mode Hors Ligne
 
@@ -482,7 +563,7 @@ Si vous n'avez pas de connexion à la base de données, cliquez sur **"Utiliser 
 - Télécharge et met en cache le référentiel localement à la première utilisation
 - Effectue la comparaison de chaînes entièrement dans R via `stringdist` (trigramme-Jaccard)
 - Prend en charge l'appariement automatique, les suggestions approximatives et la recherche manuelle
-- Masque l'onglet Enrichissement par les traits (nécessite une connexion active)
+- Ne propose pas l'étape Traits (elle nécessite une connexion active)
 - Affiche un badge **"Lecture seule"** tout au long de la session
 
 ## Paramètres de la Fonction
@@ -494,7 +575,9 @@ launch_taxonomic_match_app(
   language        = c("fr", "en"), # Langue de l'interface (par défaut : "fr")
   max_suggestions = 20,            # Suggestions listées au plus par nom en Révision
   mode            = "interactive", # Mode de révision ("interactive" ou "batch")
-  launch.browser  = TRUE           # Ouvrir l'application dans le navigateur
+  launch.browser  = TRUE,          # Ouvrir l'application dans le navigateur
+  project_dir     = NULL           # Dossier des projets (par défaut : sous
+                                   #   tools::R_user_dir("CafriplotsR", "data"))
 )
 ```
 
@@ -521,12 +604,12 @@ Alternativement, utilisez le **mode hors ligne** (cliquez sur "Utiliser hors lig
 **Problème** : Aucune suggestion n'apparaît pour les noms non appariés
 
 **Causes possibles** :
-- Le champ **Similarité minimale (%)** de l'onglet Appariement auto est réglé trop haut
+- Le champ **Similarité minimale (%)** de l'étape Paramètres est réglé trop haut
 - Les noms taxonomiques contiennent des fautes de frappe ou un formatage non standard
 - Les noms ne sont pas présents dans le référentiel taxonomique (ex. taxons non africains)
 
 **Solutions** :
-- Diminuer **Similarité minimale (%)** dans l'onglet Appariement auto et relancer, ou élargir le curseur **Similarité min. (%)** de l'onglet Révision
+- Diminuer **Similarité minimale (%)** à l'étape Paramètres et relancer, ou baisser le curseur **Similarité min. (%)** de l'étape Révision
 - Utiliser le filtre de niveau taxonomique pour chercher au niveau du genre ou de la famille
 - Nettoyer les noms en entrée (supprimer les espaces supplémentaires, corriger les fautes évidentes)
 - Vérifier que les noms sont des taxons africains
@@ -537,6 +620,7 @@ Alternativement, utilisez le **mode hors ligne** (cliquez sur "Utiliser hors lig
 
 **Solutions** :
 - **Lancer l'application en local plutôt que d'utiliser la copie hébergée.** L'application hébergée à l'adresse <https://cafri-taxomatch.lab.sspcloud.fr> est souvent nettement plus lente que la même application sur votre propre ordinateur portable, et non parce que le serveur serait petit. Il est partagé. Chaque appariement lancé là-bas se dispute le même quota de CPU que celles de tous les autres utilisateurs, et ce quota relève de la capacité de pointe plutôt que d'une réservation : sur un nœud SSP Cloud chargé, vous pouvez en obtenir moins que ce que le plafond laisse espérer. À cela s'ajoutent le téléversement de votre fichier avant tout traitement et un aller-retour réseau à chaque clic. En local, la machine est à vous seul. La copie hébergée existe pour la commodité et pour les personnes qui n'utilisent pas R — pour une longue liste que vous traitez vous-même, lancez-la depuis R.
+- **Laisser travailler le projet.** Un long appariement n'a pas à être terminé en une seule séance : le travail est enregistré comme projet, et un appariement interrompu reprend là où il s'est arrêté. Voir [Projets](#projets). Sur l'application hébergée, pensez à télécharger le projet.
 - Activer le **mode hors ligne** : l'appariement s'exécute localement via `stringdist`, sans allers-retours vers la base de données
 - Utiliser le traitement par lots à la place : `match_taxonomic_names()` pour un flux de travail programmatique
 - Traiter les données en morceaux (diviser les grands jeux de données)
@@ -547,13 +631,13 @@ Alternativement, utilisez le **mode hors ligne** (cliquez sur "Utiliser hors lig
 
 - Exploration interactive des données
 - Vous préférez les interfaces visuelles
-- Le jeu de données est de petite à moyenne taille (<5 000 lignes)
 - Besoin de réviser manuellement les appariements incertains
+- Une longue liste doit être traitée en plusieurs séances : l'application la conserve comme [projet](#projets)
 - Apprentissage du processus d'appariement
 
 ### Utilisez `match_taxonomic_names()` quand :
 
-- Traitement de grands jeux de données (>5 000 lignes)
+- Traitement de grands jeux de données sans révision manuelle
 - Automatisation des flux de travail dans des scripts
 - Intégration avec des pipelines de données
 - La reproductibilité est critique (*NE JAMAIS SUPPRIMER LA COLONNE CONTENANT LE NOM ORIGINAL*)
@@ -591,11 +675,11 @@ write.csv(result, "inventaire_standardise.csv", row.names = FALSE)
 1. **Nettoyez d'abord vos données** : Supprimez les fautes de frappe évidentes, les espaces supplémentaires et les caractères spéciaux
 2. **Comprenez vos données** : Sachez quels groupes taxonomiques sont dans votre jeu de données
 3. **Utilisez le mode multi-colonnes** : Si vous avez des colonnes séparées genre/espèce/famille, combinez-les pour une meilleur appariement
-4. **Filtrez par niveau taxonomique** : Utilisez le filtre de niveau dans l'onglet Révision pour trouver des noms au rang du genre ou de la famille
+4. **Filtrez par niveau taxonomique** : Utilisez le filtre de niveau de l'étape Révision pour trouver des noms au rang du genre ou de la famille
 5. **Examinez les scores d'appariement** : N'acceptez pas aveuglément les appariements à faible similarité (< 60 %)
-6. **Utilisez le point de reprise** : L'application sauvegarde automatiquement votre progression — si vous fermez l'onglet, vous pouvez reprendre là où vous vous étiez arrêté
+6. **Utilisez les projets** : l'application enregistre votre travail comme projet dès le premier appariement — si vous fermez l'onglet, rouvrez le projet sous *Reprendre un projet* et reprenez là où vous vous étiez arrêté. Sur l'application hébergée, téléchargez-le d'abord
 7. **Gardez l'exécution reproductible** : le seuil utilisé par une exécution est inscrit dans le script sous **Afficher le code R équivalent** — copiez-le plutôt que de noter la valeur à la main
-8. **Citez les sources des données** : Consultez le panneau Sources des données dans l'onglet Traits pour les citations à inclure dans vos méthodes et, si vous avez choisi un référentiel autre que l'interne, citez-le également — voir [Citer le référentiel choisi](#citer-le-referentiel)
+8. **Citez les sources des données** : Consultez le panneau Sources de données de l'étape Traits pour les citations à inclure dans vos méthodes et, si vous avez choisi un référentiel autre que l'interne, citez-le également — voir [Citer le référentiel choisi](#citer-le-referentiel)
 
 ## Exemple de Flux de Travail
 
@@ -615,12 +699,13 @@ launch_taxonomic_match_app(
 
 # 3. Dans l'application :
 #    - S'authentifier (ou choisir le mode hors ligne)
-#    - Revoir les appariements automatiques dans l'onglet Appariement auto
-#    - Utiliser l'onglet Révision pour résoudre les noms non appariés
-#    - Choisir optionnellement un autre référentiel pour les noms en sortie
-#    - Enrichir optionnellement avec des traits dans l'onglet Enrichir avec les traits
-#      (consulter le panneau Sources des données pour les citations)
-#    - Exporter comme "inventaire_forestier_standardise.xlsx"
+#    - Noms : vérifier l'aperçu de species_name (l'étape Données est sautée)
+#    - Paramètres : vérifier le seuil et, éventuellement, un autre
+#      référentiel pour les noms en sortie ; puis Démarrer l'appariement
+#    - Révision : résoudre les noms non appariés
+#    - Exporter : télécharger "inventaire_forestier_standardise.xlsx"
+#    - Traits (facultatif) : enrichir avec des traits
+#      (consulter le panneau Sources de données pour les citations)
 
 # 4. Continuer l'analyse avec les données standardisées
 standardized <- readxl::read_excel("inventaire_forestier_standardise.xlsx")
