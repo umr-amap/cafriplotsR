@@ -41,4 +41,5 @@ can work out.
 ## Value
 
 Data frame with normalised column names, plus `parent_plot_name`,
-`plot_name_raw` and a numeric `tag`.
+`plot_name_raw` and `tag`, a normalised label (`"22.10"` stays apart
+from `"22.1"`).

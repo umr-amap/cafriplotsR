@@ -15,7 +15,7 @@ individual — there is no recruit/existing split."><meta property="og:image" co
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -282,7 +282,13 @@ description (default <code>"stem_diameter"</code>). NULL to skip.</p></dd>
 
   <dt>duplicated_stems</dt>
 <dd><p>Tibble of rows sharing a plot_name + tag pair, or
-    NULL. A <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning()</a></code> is also raised.</p></dd>
+    NULL. A <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning()</a></code> is also raised. Tags are compared as written,
+    so <code>22.10</code> and <code>22.1</code> are two stems.</p></dd>
+
+  <dt>lost_tag_zeros</dt>
+<dd><p>Tibble of tag series reaching <code>.11</code> with no
+    <code>.10</code> - a <code>.10</code> stored as a number in the workbook - see
+    <code><a href="dot-lost_tag_zeros.html">.lost_tag_zeros()</a></code>. Zero rows when clean.</p></dd>
 
   <dt>summary</dt>
 <dd><p>List of counts.</p></dd>

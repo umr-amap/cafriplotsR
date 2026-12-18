@@ -19,7 +19,8 @@ recorded, and answers on the terms the row itself sets:
 - individuals:
 
   Data frame of the individuals recorded for the selected plots, with
-  \`tag\`, \`id_table_liste_plots_n\` and \`id_n\`.
+  \`tag\`, \`id_table_liste_plots_n\` and \`id_n\`, and optionally
+  \`tag_label\`, which tells recruit \`22.10\` from \`22.1\`.
 
 - measures:
 

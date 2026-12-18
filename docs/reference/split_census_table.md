@@ -27,7 +27,7 @@ split_census_table(
   idtax_col = "idtax_n",
   typo_max_dist = 1L,
   recruit_tags = c("sequential", "decimal"),
-  exclude_status = "dead"
+  exclude_status = c("dead", "graduated")
 )
 
 # S3 method for class 'census_split'
@@ -104,7 +104,8 @@ print(x, ...)
 - exclude_status:
 
   Vital statuses to leave out of the missing-stem report; stems already
-  recorded dead are not expected to reappear.
+  recorded dead, or recruited in the plot theirs is nested in, are not
+  expected to reappear.
 
 - x:
 
@@ -160,6 +161,13 @@ An object of class \`census_split\`, a list with:
   \*recorded\* stem, whether or not this census measures it, plus
   \`n_stems\` and \`in_census\` — a data-quality report on the recorded
   data itself, one row per stem so it joins back on \`id_n\`.
+
+- \`lost_tag_zeros\`:
+
+  plots whose recruit suffixes reach \`.11\` (or \`.21\`, ...) with no
+  \`.10\` (or \`.20\`) in the file or the database — see
+  \[.lost_tag_zeros()\]. A warning: the split cannot tell which \`.1\`
+  was a \`.10\`.
 
 - \`out_of_scope\`:
 

@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -73,19 +73,26 @@
 </h2>
 <p>La fonction <code><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app()</a></code> fournit une
 application Shiny interactive pour standardiser les noms taxonomiques
-contre la base de données taxonomique de référence des plantes d’Afrique
-centrale. Cette interface visuelle est idéale pour :</p>
+contre le référentiel taxonomique des plantes d’Afrique centrale. Cette
+interface visuelle est idéale pour :</p>
 <ul>
 <li>Explorer et nettoyer les données taxonomiques de manière
 interactive</li>
-<li>Comprendre la qualité des correspondances grâce au retour
-visuel</li>
-<li>Examiner manuellement les correspondances incertaines</li>
+<li>Comprendre la qualité des appariements grâce au retour visuel</li>
+<li>Examiner manuellement les appariements incertains</li>
 <li>Enrichir les données avec des traits au niveau de l’espèce depuis la
 base de données</li>
 <li>Vérifier la provenance des noms taxonomiques auprès de référentiels
 externes (WCVP, APD)</li>
+<li>Traiter une longue liste en plusieurs séances, sous forme de projet
+que l’on peut interrompre et reprendre plus tard</li>
 </ul>
+<p>L’application vous guide <strong>une étape à la fois</strong> :
+charger les noms, vérifier la colonne, vérifier les paramètres et lancer
+l’appariement, réviser, exporter, et éventuellement ajouter des traits.
+Chaque étape s’affiche seule, avec une courte explication en haut, pour
+que rien de ce qui modifie le résultat ne passe inaperçu avant le
+lancement de l’appariement.</p>
 </div>
 <div class="section level2">
 <h2 id="prérequis">Prérequis<a class="anchor" aria-label="anchor" href="#pr%C3%A9requis"></a>
@@ -112,8 +119,8 @@ d’<code>idtax_n</code> qu’une liste produite en local. Utilisez-la pour
 essayer l’application, ou pour montrer le flux de travail à un collègue
 sans lui demander d’installer le paquet. Pour un travail répété sur vos
 propres listes, le lancement en local est généralement plus rapide —
-voir <a href="#performance-de-correspondance-lente">Performance de
-Correspondance Lente</a>.</p>
+voir <a href="#performance-de-correspondance-lente">Appariement
+lent</a>.</p>
 </div>
 <div class="section level3">
 <h3 id="avec-identifiants-de-base-de-données-accès-complet">Avec identifiants de base de données (accès complet)<a class="anchor" aria-label="anchor" href="#avec-identifiants-de-base-de-donn%C3%A9es-acc%C3%A8s-complet"></a>
@@ -130,20 +137,21 @@ présente un écran de connexion où vous saisissez vos identifiants.</p>
 identifiant de base de données</strong>, par deux voies distinctes.</p>
 <p><strong>Compte public en lecture seule.</strong> Cliquez sur
 <strong>“Se connecter en tant qu’utilisateur public”</strong> sur
-l’écran de connexion. La correspondance <em>et</em> l’enrichissement par
-les traits fonctionnent ; l’ajout ou la modification de données n’est
-pas possible. C’est la voie sans identifiants disponible partout, y
-compris dans l’application hébergée, et celle à privilégier si vous
-n’avez tout simplement pas de compte.</p>
-<p><strong>Référence taxonomique en cache (hors ligne).</strong> Cliquez
-sur <strong>“Utiliser hors ligne (référentiel en cache)”</strong> pour
-travailler à partir d’une copie locale de la référence :</p>
+l’écran de connexion. L’appariement <em>et</em> l’enrichissement par les
+traits fonctionnent ; l’ajout ou la modification de données n’est pas
+possible. C’est la voie sans identifiants disponible partout, y compris
+dans l’application hébergée, et celle à privilégier si vous n’avez tout
+simplement pas de compte.</p>
+<p><strong>Référentiel taxonomique en cache (hors ligne).</strong>
+Cliquez sur <strong>“Utiliser hors ligne (référentiel en
+cache)”</strong> pour travailler à partir d’une copie locale du
+référentiel :</p>
 <ul>
-<li>La correspondance automatique et les suggestions approximatives
-fonctionnent via une référence locale en cache</li>
+<li>L’appariement automatique et les suggestions approximatives
+fonctionnent via un référentiel local en cache</li>
 <li>La révision manuelle est entièrement fonctionnelle</li>
-<li>L’onglet Enrichissement par les traits est masqué (nécessite une
-connexion active)</li>
+<li>L’étape Traits n’est pas proposée (elle nécessite une connexion
+active)</li>
 <li>Un badge <strong>“Lecture seule”</strong> est affiché tout au long
 de la session</li>
 </ul>
@@ -172,56 +180,85 @@ donc rien, et l’accès public couvre déjà le travail sans compte.</p>
 <span><span class="co"># Lancer en anglais (le français est la langue par défaut)</span></span>
 <span><span class="fu"><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app</a></span><span class="op">(</span>language <span class="op">=</span> <span class="st">"en"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Afficher davantage de suggestions par nom lors de la révision</span></span>
-<span><span class="fu"><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app</a></span><span class="op">(</span>max_suggestions <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
-<p>Le seuil de correspondance n’est <strong>pas</strong> un argument de
-lancement : il se règle dans l’onglet Auto Match, en pourcentage, et
-peut être modifié d’une exécution à l’autre. Voir <a href="#ajuster-la-correspondance-approximative">Ajuster la
-correspondance approximative</a>.</p>
+<span><span class="co"># Lister jusqu'à 40 suggestions par nom lors de la révision (20 par défaut)</span></span>
+<span><span class="fu"><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app</a></span><span class="op">(</span>max_suggestions <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Conserver les projets dans un dossier de votre choix</span></span>
+<span><span class="fu"><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app</a></span><span class="op">(</span>project_dir <span class="op">=</span> <span class="st">"D:/mes_projets/taxo"</span><span class="op">)</span></span></code></pre></div>
+<p>Lorsque vous passez <code>data</code>, l’application saute la
+première étape et s’ouvre sur le choix de la colonne.</p>
+<p>Le seuil d’appariement n’est <strong>pas</strong> un argument de
+lancement : il se règle à l’étape Paramètres, en pourcentage, et peut
+être modifié d’une exécution à l’autre. Voir <a href="#ajuster-la-correspondance-approximative">Ajuster l’appariement
+approximatif</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="guide-étape-par-étape">Guide Étape par Étape<a class="anchor" aria-label="anchor" href="#guide-%C3%A9tape-par-%C3%A9tape"></a>
 </h2>
 <div class="section level3">
-<h3 id="phase-1-vue-initiale">Phase 1 : Vue Initiale<a class="anchor" aria-label="anchor" href="#phase-1-vue-initiale"></a>
+<h3 id="connexion">Connexion<a class="anchor" aria-label="anchor" href="#connexion"></a>
 </h3>
 <p>Au premier lancement, vous verrez l’écran de connexion. Il propose
 les trois voies décrites dans les <a href="#pr%C3%A9requis">Prérequis</a> : vos propres identifiants de base
-de données, le compte public en lecture seule, ou la référence
+de données, le compte public en lecture seule, ou le référentiel
 taxonomique en cache (hors ligne).</p>
 <div class="float">
 <img src="images/app-stand-login.gif" alt="L’écran de connexion et les trois voies pour le franchir"><div class="figcaption">L’écran de connexion et les trois voies pour le
 franchir</div>
 </div>
-<p>Après vous être authentifié (ou avoir choisi le mode hors ligne),
-l’interface principale apparaît avec une barre latérale pour la
-configuration et des onglets pour les différentes phases du flux de
-travail :</p>
-<div class="float">
-<img src="images/app-initial-view.gif" alt="Vue initiale de l’application"><div class="figcaption">Vue initiale de l’application</div>
-</div>
-<p>L’application utilise un <strong>flux de travail par onglets</strong>
-qui vous guide à travers chaque phase séquentiellement :</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong>Auto Match</strong> — Correspondance automatique</li>
-<li>
-<strong>Review</strong> — Révision manuelle des noms non
-appariés</li>
-<li>
-<strong>Export</strong> — Téléchargement des résultats</li>
-<li>
-<strong>Traits Enrichment</strong> — Ajout de traits d’espèces
-(masqué en mode hors ligne)</li>
-</ol>
 </div>
 <div class="section level3">
-<h3 id="phase-2-charger-vos-données">Phase 2 : Charger Vos Données<a class="anchor" aria-label="anchor" href="#phase-2-charger-vos-donn%C3%A9es"></a>
+<h3 id="fonctionnement-des-étapes">Fonctionnement des étapes<a class="anchor" aria-label="anchor" href="#fonctionnement-des-%C3%A9tapes"></a>
 </h3>
-<p>La première étape est de fournir vos données. L’application offre
-deux méthodes d’import :</p>
+<p>Une fois connecté, l’application affiche une étape à la fois :</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Données</strong> : chargez vos noms</li>
+<li>
+<strong>Noms</strong> : choisissez la colonne qui les contient</li>
+<li>
+<strong>Paramètres</strong> : vérifiez les paramètres et lancez
+l’appariement</li>
+<li>
+<strong>Révision</strong> : lisez les résultats et révisez les noms
+restés non appariés</li>
+<li>
+<strong>Exporter</strong> : téléchargez le tableau standardisé</li>
+<li>
+<strong>Traits</strong> : ajoutez des traits d’espèces (facultatif ;
+non proposé hors ligne)</li>
+</ol>
+<p>Trois éléments vous aident à vous repérer :</p>
+<ul>
+<li>
+<strong>La barre des étapes</strong>, en haut, indique où vous en
+êtes. Les étapes terminées portent une coche. Vous pouvez cliquer sur
+une étape déjà visitée pour y revenir.</li>
+<li>
+<strong>Retour et Suivant</strong>, en bas de la page, avancent
+d’une étape à la fois. <strong>Suivant reste grisé tant que l’étape en
+cours n’est pas terminée</strong>, et la raison est écrite à côté :
+<em>Chargez un fichier ou collez des noms pour continuer</em>,
+<em>Lancez l’appariement pour continuer</em>, etc.</li>
+<li>
+<strong>La barre de projet</strong>, au-dessus de la barre des
+étapes, indique dans quel projet votre travail est enregistré. Voir <a href="#projets">Projets : interrompre et reprendre plus tard</a>.</li>
+</ul>
+<p>L’ordre compte. Les étapes qui précèdent l’appariement (données,
+noms, paramètres) en déterminent le résultat : vous les parcourez donc
+toutes avant de pouvoir le lancer. Les étapes qui le suivent (révision,
+export, traits) ne s’ouvrent qu’une fois des résultats obtenus.</p>
+</div>
+<div class="section level3">
+<h3 id="étape-1-chargez-vos-noms">Étape 1 : Chargez vos noms<a class="anchor" aria-label="anchor" href="#%C3%A9tape-1-chargez-vos-noms"></a>
+</h3>
+<p>La première étape propose deux entrées. À gauche, vous chargez de
+nouveaux noms ; à droite, sous <strong>Reprendre un projet</strong>,
+vous rouvrez un travail enregistré auparavant (voir <a href="#projets">Projets</a>).</p>
+<p>Rien n’est apparié à cette étape. Vous ne faites que charger les
+noms.</p>
 <div class="section level4">
-<h4 id="import-par-fichier-par-défaut">Import par Fichier (Par Défaut)<a class="anchor" aria-label="anchor" href="#import-par-fichier-par-d%C3%A9faut"></a>
+<h4 id="import-par-fichier-par-défaut">Import par fichier (par défaut)<a class="anchor" aria-label="anchor" href="#import-par-fichier-par-d%C3%A9faut"></a>
 </h4>
 <ul>
 <li>
@@ -229,9 +266,6 @@ deux méthodes d’import :</p>
 de fichiers (supporte .xlsx, .xls) ; pour les fichiers multi-feuilles,
 vous pouvez sélectionner la feuille à utiliser</li>
 <li><strong>Charger un fichier CSV</strong></li>
-<li>
-<strong>Utiliser des données R pré-chargées</strong> (si vous avez
-passé le paramètre <code>data</code>)</li>
 </ul>
 <div class="float">
 <img src="images/app-upload-data.gif" alt="Interface de chargement des données"><div class="figcaption">Interface de chargement des données</div>
@@ -240,9 +274,12 @@ passé le paramètre <code>data</code>)</li>
 vérification. Les fichiers Excel sont lus avec
 <code>guess_max = 30000</code> pour améliorer la détection des types de
 colonnes sur les grands fichiers.</p>
+<p>Si vous avez passé <code>data</code> à
+<code><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app()</a></code>, cette étape est sautée et
+l’application s’ouvre sur l’étape 2.</p>
 </div>
 <div class="section level4">
-<h4 id="saisie-texte-copier-coller">Saisie Texte (Copier-Coller)<a class="anchor" aria-label="anchor" href="#saisie-texte-copier-coller"></a>
+<h4 id="saisie-texte-copier-coller">Saisie texte (copier-coller)<a class="anchor" aria-label="anchor" href="#saisie-texte-copier-coller"></a>
 </h4>
 <p>Pour standardiser rapidement quelques noms, ou lorsque vous avez une
 liste copiée depuis une autre source, utilisez la méthode <strong>Saisie
@@ -257,24 +294,34 @@ boutons radio de méthode d’import</li>
 <li>Cliquez sur <strong>“Charger les noms”</strong> pour traiter la
 saisie</li>
 </ol>
-<p><strong>Séparateurs acceptés :</strong> - Un nom par ligne
-(recommandé) - Séparés par virgule :
-<code>Lophira alata, Terminalia superba, Aucoumea klaineana</code> -
-Séparés par point-virgule :
-<code>Lophira alata; Terminalia superba; Aucoumea klaineana</code> -
-Séparés par tabulation (utile lors du copier-coller depuis Excel)</p>
+<p><strong>Séparateurs acceptés :</strong></p>
+<ul>
+<li>Un nom par ligne (recommandé)</li>
+<li>Séparés par virgule :
+<code>Lophira alata, Terminalia superba, Aucoumea klaineana</code>
+</li>
+<li>Séparés par point-virgule :
+<code>Lophira alata; Terminalia superba; Aucoumea klaineana</code>
+</li>
+<li>Séparés par tabulation (utile lors du copier-coller depuis
+Excel)</li>
+</ul>
 <p>L’application supprime automatiquement les lignes vides, les espaces
 superflus, et les doublons tout en préservant l’ordre. Une colonne
 unique nommée <code>taxon_name</code> est créée pour l’appariement.</p>
 </div>
 </div>
 <div class="section level3">
-<h3 id="phase-3-sélectionner-lales-colonnes-de-noms">Phase 3 : Sélectionner la/les Colonne(s) de Noms<a class="anchor" aria-label="anchor" href="#phase-3-s%C3%A9lectionner-lales-colonnes-de-noms"></a>
+<h3 id="étape-2-vérifiez-les-noms-à-apparier">Étape 2 : Vérifiez les noms à apparier<a class="anchor" aria-label="anchor" href="#%C3%A9tape-2-v%C3%A9rifiez-les-noms-%C3%A0-apparier"></a>
 </h3>
-<p>Une fois les données chargées, vous avez deux options pour
-sélectionner les noms taxonomiques :</p>
+<p>Choisissez la colonne qui contient les noms de taxons. À droite, un
+<strong>aperçu</strong> liste les noms distincts tels qu’ils seront
+recherchés, avec leur nombre d’occurrences et le rang que l’application
+détecte pour chacun (espèce, genre seul, famille…). Vérifiez-le avant
+d’aller plus loin : sinon, une mauvaise colonne ne se découvre qu’après
+un appariement complet.</p>
 <div class="section level4">
-<h4 id="mode-colonne-unique-par-défaut">Mode Colonne Unique (Par Défaut)<a class="anchor" aria-label="anchor" href="#mode-colonne-unique-par-d%C3%A9faut"></a>
+<h4 id="mode-colonne-unique-par-défaut">Mode colonne unique (par défaut)<a class="anchor" aria-label="anchor" href="#mode-colonne-unique-par-d%C3%A9faut"></a>
 </h4>
 <p>Sélectionnez une colonne contenant le nom taxonomique complet :</p>
 <div class="float">
@@ -286,24 +333,68 @@ jeu de données. Choisissez celle contenant les noms d’espèces
 Auteur”).</p>
 </div>
 <div class="section level4">
-<h4 id="mode-colonnes-multiples">Mode Colonnes Multiples<a class="anchor" aria-label="anchor" href="#mode-colonnes-multiples"></a>
+<h4 id="mode-colonnes-multiples">Mode colonnes multiples<a class="anchor" aria-label="anchor" href="#mode-colonnes-multiples"></a>
 </h4>
 <p>Si vos données ont des colonnes séparées pour le genre, l’espèce et
-la famille, activez <strong>“Utiliser plusieurs colonnes”</strong> :</p>
+la famille, choisissez <strong>“Colonnes multiples (genre, espèce,
+famille séparés)”</strong> :</p>
 <div class="float">
 <img src="images/app-column-select-multi.gif" alt="Sélection de colonnes - mode multiple"><div class="figcaption">Sélection de colonnes - mode multiple</div>
 </div>
-<p>L’application combine ces colonnes de manière hiérarchique : - Genre
-+ espèce disponibles → “Genre espèce” - Genre uniquement → “Genre” -
-Famille uniquement → “Famille”</p>
-<p>Vous pouvez aussi optionnellement inclure une colonne d’auteur.</p>
+<p>L’application combine ces colonnes de manière hiérarchique :</p>
+<ul>
+<li>Genre + espèce disponibles → “Genre espèce”</li>
+<li>Genre uniquement → “Genre”</li>
+<li>Famille uniquement → “Famille”</li>
+</ul>
+<p>La colonne d’espèce ne doit contenir que l’épithète
+(<code>kola</code>, et non <code>Garcinia kola</code>). Si la plupart de
+ses valeurs ressemblent à des noms complets, l’application vous prévient
+et suggère de passer en mode colonne unique.</p>
+</div>
+<div class="section level4">
+<h4 id="noms-dauteurs">Noms d’auteurs<a class="anchor" aria-label="anchor" href="#noms-dauteurs"></a>
+</h4>
+<p>Cochez <strong>Apparier avec les noms d’auteurs</strong> uniquement
+si vos noms sont écrits avec leurs auteurs. L’application montre l’effet
+du choix sur un exemple, le nom <em>Afzelia africana Sm. ex Pers.</em>
+:</p>
+<ul>
+<li>
+<strong>Cochée</strong> : l’auteur est comparé aussi. Lorsque
+plusieurs taxons portent le même nom (homonymes), celui dont l’auteur
+est le plus proche de <em>Sm. ex Pers.</em> est retenu, et les
+suggestions sont classées par auteur.</li>
+<li>
+<strong>Non cochée</strong> : l’auteur est ignoré, et le nom est
+apparié sur <em>Afzelia africana</em> seul.</li>
+</ul>
+<p>Laissez-la décochée si vos noms n’ont pas d’auteur.</p>
 </div>
 </div>
 <div class="section level3">
-<h3 id="phase-4-correspondance-automatique">Phase 4 : Correspondance Automatique<a class="anchor" aria-label="anchor" href="#phase-4-correspondance-automatique"></a>
+<h3 id="étape-3-paramètres-et-appariement">Étape 3 : Paramètres et appariement<a class="anchor" aria-label="anchor" href="#%C3%A9tape-3-param%C3%A8tres-et-appariement"></a>
 </h3>
-<p>Cliquez sur le bouton <strong>“Démarrer la Correspondance”</strong>
-pour commencer le processus de correspondance automatique.</p>
+<p>Cette étape réunit tout ce qui détermine le résultat de
+l’appariement, à côté du bouton qui le lance.</p>
+<p>À gauche, sous <strong>Paramètres d’appariement</strong> :</p>
+<ul>
+<li>
+<strong>Similarité minimale (%)</strong> : le seuil des appariements
+approximatifs. Il vaut 60 % au départ. Voir <a href="#ajuster-la-correspondance-approximative">Ajuster l’appariement
+approximatif</a>.</li>
+<li>
+<strong>Noms dans les résultats</strong> : le référentiel dont les
+noms remplissent <code>corrected_name</code>. Ce menu n’apparaît que si
+la base propose un référentiel autre que l’interne. Voir <a href="#noms-issus-dun-autre-r%C3%A9f%C3%A9rentiel">Noms issus d’un autre
+référentiel</a>.</li>
+</ul>
+<p>À droite, un récapitulatif <strong>Prêt à lancer</strong> reprend ce
+que l’appariement va utiliser : le nombre de noms uniques à apparier, le
+nombre de lignes, la colonne des noms, si les noms d’auteurs sont
+utilisés ou ignorés, le seuil de similarité et les noms dans les
+résultats. Relisez-le, puis cliquez sur <strong>Démarrer
+l’appariement</strong>.</p>
 <p><strong>Choix de la copie du référentiel.</strong> Avant de démarrer,
 l’application peut demander s’il faut utiliser le référentiel
 taxonomique déjà en cache ou en télécharger une copie fraîche. La copie
@@ -317,30 +408,30 @@ indépendamment : une même liste peut donc renvoyer des résultats issus
 de tous les niveaux :</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Correspondance exacte sur l’espèce</strong> : Recherche
-directe du nom complet (genre + espèce)</li>
+<strong>Appariement exact sur l’espèce</strong> : Recherche directe
+du nom complet (genre + espèce)</li>
 <li>
-<strong>Correspondance exacte sur le genre</strong> : Correspondance
-au niveau du genre</li>
+<strong>Appariement exact sur le genre</strong> : Appariement au
+niveau du genre</li>
 <li>
-<strong>Correspondance exacte sur la famille</strong> :
-Correspondance au niveau de la famille</li>
+<strong>Appariement exact sur la famille</strong> : Appariement au
+niveau de la famille</li>
 <li>
-<strong>Correspondance exacte sur un rang supérieur</strong> :
-Correspondance au niveau de l’ordre ou de la classe (ex. noms se
-terminant en -opsida, -psida)</li>
+<strong>Appariement exact sur un rang supérieur</strong> :
+Appariement au niveau de l’ordre ou de la classe (ex. noms se terminant
+en -opsida, -psida)</li>
 <li>
-<strong>Correspondance approximative contrainte au genre</strong> :
-Lorsque le genre est reconnu mais pas l’épithète, la correspondance
-approximative est restreinte aux espèces <em>de ce genre</em>. C’est ce
+<strong>Appariement approximatif contraint au genre</strong> :
+Lorsque le genre est reconnu mais pas l’épithète, l’appariement
+approximatif est restreint aux espèces <em>de ce genre</em>. C’est ce
 niveau qui rattrape la plupart des fautes d’orthographe, et il est bien
 plus sûr qu’une recherche sur l’ensemble du référentiel puisque
 l’ensemble des candidats est déjà botaniquement plausible</li>
 <li>
-<strong>Correspondance approximative complète</strong> :
-Correspondance de chaînes approximative (trigramme-Jaccard via
-<code>stringdist</code>) sur tout le référentiel — le dernier recours,
-employé lorsque même le genre n’est pas reconnu</li>
+<strong>Appariement approximatif complet</strong> : Comparaison de
+chaînes approximative (trigramme-Jaccard via <code>stringdist</code>)
+sur tout le référentiel — le dernier recours, employé lorsque même le
+genre n’est pas reconnu</li>
 </ol>
 <p>Les niveaux 1 à 4 enregistrent tous
 <code>match_method = "exact"</code> ; le rang qui a effectivement
@@ -348,74 +439,123 @@ apparié est consigné dans <code>tax_level</code>. Le niveau 5 enregistre
 <code>genus_constrained</code> et le niveau 6 <code>fuzzy</code>, d’où
 l’intérêt de les distinguer lors de la révision des résultats.</p>
 <div class="float">
-<img src="images/app-matching-progress.png" alt="Correspondance en cours"><div class="figcaption">Correspondance en cours</div>
+<img src="images/app-matching-progress.png" alt="Appariement en cours"><div class="figcaption">Appariement en cours</div>
 </div>
-<p>La barre de progression affiche le statut en temps réel et
-comptabilise correctement les noms révisés manuellement dans le
-pourcentage d’avancement. La barre latérale affiche des statistiques en
-direct :</p>
-<ul>
-<li>Nombre de correspondances exactes</li>
-<li>Nombre de correspondances au niveau du genre</li>
-<li>Nombre de correspondances approximatives</li>
-<li>Nombre de noms non appariés</li>
-</ul>
-<p><strong>Point de reprise / checkpoint</strong> : La progression de la
-correspondance est automatiquement sauvegardée dans un fichier
-temporaire. Si vous fermez accidentellement l’onglet du navigateur,
-rouvrir l’application proposera de reprendre là où vous vous étiez
-arrêté.</p>
+<p>Pendant l’appariement, un message de progression indique où il en
+est. Vous restez sur cette étape jusqu’à la fin : Retour, Suivant et la
+barre des étapes sont bloqués, de même que les paramètres, puisque
+l’appariement les utilise. Lorsqu’il s’exécute en arrière-plan, ce qui
+est le cas habituel, un bouton <strong>Annuler</strong> l’arrête ; le
+travail déjà fait est conservé, et relancer reprend à partir de là.</p>
+<p><strong>Lancer l’appariement crée un projet.</strong> Dès lors, les
+noms, les paramètres, les résultats et vos décisions de révision sont
+enregistrés au fil du travail. Voir <a href="#projets">Projets</a>.</p>
+<p>À la fin de l’appariement, l’application passe d’elle-même à l’étape
+4 et y affiche les résultats. Si vous revenez à cette étape, un
+<strong>Résumé de l’appariement</strong> sous le bouton rappelle les
+effectifs obtenus.</p>
+<div class="section level4">
+<h4 id="modifier-un-paramètre-après-un-appariement">Modifier un paramètre après un appariement<a class="anchor" aria-label="anchor" href="#modifier-un-param%C3%A8tre-apr%C3%A8s-un-appariement"></a>
+</h4>
+<p>Vous pouvez revenir à cette étape à tout moment et modifier le seuil,
+le référentiel des noms dans les résultats, la colonne des noms ou
+l’option des auteurs. Les résultats déjà calculés ne correspondent alors
+plus aux paramètres affichés. L’application le signale dans un encadré
+orange en haut de l’étape, et les étapes suivantes restent fermées
+jusqu’à ce que vous cliquiez de nouveau sur <strong>Démarrer
+l’appariement</strong>. Un export reflète ainsi toujours les paramètres
+affichés.</p>
+</div>
 </div>
 <div class="section level3">
-<h3 id="phase-5-examiner-les-résultats-de-correspondance">Phase 5 : Examiner les Résultats de Correspondance<a class="anchor" aria-label="anchor" href="#phase-5-examiner-les-r%C3%A9sultats-de-correspondance"></a>
+<h3 id="étape-4-résultats-et-révision">Étape 4 : Résultats et révision<a class="anchor" aria-label="anchor" href="#%C3%A9tape-4-r%C3%A9sultats-et-r%C3%A9vision"></a>
 </h3>
-<p>À la fin de la correspondance, l’onglet Auto Match affiche un
-<strong>Résumé de l’appariement</strong> : des effectifs, pas des
-lignes. Il indique comment s’est déroulée l’exécution, non ce qu’il est
-advenu de tel ou tel nom.</p>
+<p>L’application ouvre cette étape dès la fin de l’appariement. Le haut
+affiche un <strong>Résumé de progression</strong>. Il donne des
+effectifs, pas des lignes :</p>
 <div class="float">
-<img src="images/app-matching-results.png" alt="Résumé des résultats de correspondance"><div class="figcaption">Résumé des résultats de correspondance</div>
+<img src="images/app-matching-results.png" alt="Résumé de progression après un appariement"><div class="figcaption">Résumé de progression après un appariement</div>
 </div>
 <ul>
 <li>
 <strong>Total de noms uniques</strong> soumis</li>
 <li>
-<strong>Correspondances exactes</strong>, avec leur part du
-total</li>
-<li><strong>Correspondances au niveau du genre</strong></li>
-<li><strong>Correspondances approximatives</strong></li>
+<strong>Appariements exacts</strong>, avec leur part du total</li>
+<li><strong>Appariements au niveau du genre</strong></li>
+<li><strong>Appariements approximatifs</strong></li>
 <li>
-<strong>Nécessitant une révision</strong> — affiché en orange dès
-que le chiffre dépasse zéro, avec un renvoi vers l’onglet Révision</li>
+<strong>Révisés manuellement</strong> : les noms que vous avez
+tranchés à la main, affichés dès qu’il y en a</li>
+<li>
+<strong>Nécessitant une révision</strong> : les noms que
+l’appariement n’a pas su trancher</li>
 </ul>
-<p>Les résultats nom par nom ne sont pas dans cet onglet. Pour les
-consulter, deux endroits :</p>
-<ul>
-<li>L’onglet <strong>Révision</strong>, qui vous fait parcourir un à un
-les noms que l’appariement n’a pas su trancher.</li>
-<li>L’onglet <strong>Export</strong>, dont le tableau d’aperçu liste
-chaque ligne avec toutes ses colonnes — <code>matched_name</code>,
-<code>match_method</code>, <code>match_score</code>,
-<code>idtax_n</code>, <code>is_synonym</code>,
+<p>La barre en dessous donne la part des noms désormais tranchés.</p>
+<p>En dessous, les noms restés non appariés sont présentés un à un pour
+révision :</p>
+<div class="float">
+<img src="images/app-review-interface.gif" alt="Interface de révision manuelle"><div class="figcaption">Interface de révision manuelle</div>
+</div>
+<p><strong>La révision est facultative.</strong> Vous pouvez cliquer sur
+Suivant sans tout réviser ; la barre du bas indique alors combien de
+noms seront exportés sans appariement.</p>
+<p>Les résultats nom par nom ne sont pas présentés sous forme de tableau
+à cette étape. Pour voir chaque ligne avec toutes ses colonnes, passez à
+l’<a href="#%C3%A9tape-5-t%C3%A9l%C3%A9chargez-les-r%C3%A9sultats">étape
+Exporter</a>, dont l’aperçu liste <code>corrected_name</code> (le nom à
+utiliser), <code>matched_name</code>, <code>match_method</code>,
+<code>match_score</code>, <code>idtax_n</code>, <code>is_synonym</code>,
 <code>accepted_name</code> et les autres. Voir <a href="#comprendre-les-colonnes-de-sortie">Comprendre les Colonnes de
-Sortie</a> pour le contenu de chacune.</li>
-</ul>
-<p><strong>Où sont les couleurs.</strong> Les scores sont colorés sous
-forme de badges sur les cartes de l’onglet <strong>Révision</strong> — à
-côté de chaque suggestion approximative et de chaque résultat de
-recherche manuelle — et nulle part ailleurs. L’aperçu de l’onglet Export
-est un tableau ordinaire, sans coloration conditionnelle, et le Résumé
-de l’appariement ci-dessus ne contient aucun score individuel à colorer.
-Lisez les badges ainsi :</p>
+Sortie</a> pour le contenu de chacune.</p>
+<p>La révision offre deux façons de trouver le bon nom.</p>
+<div class="section level4">
+<h4 id="panneau-de-suggestions-approximatives">Panneau de suggestions approximatives<a class="anchor" aria-label="anchor" href="#panneau-de-suggestions-approximatives"></a>
+</h4>
+<p>Affiche des suggestions automatiques classées par similarité, avec
+des filtres :</p>
+<div class="float">
+<img src="images/app-review-suggestions.gif" alt="Suggestions approximatives avec filtres"><div class="figcaption">Suggestions approximatives avec filtres</div>
+</div>
+<p><strong>Options de filtrage :</strong></p>
 <ul>
 <li>
-<strong>Correspondance exacte (100 %)</strong> : correspondance
-parfaite, pas de révision nécessaire</li>
+<strong>Similarité min. (%)</strong> : Ajuster le seuil (30–100 %),
+en pourcentage comme le seuil de l’étape Paramètres. Il change seulement
+les suggestions affichées pour le nom en cours. Si aucune ne convient,
+baissez-le pour voir des noms moins ressemblants au vôtre. Le
+<strong>?</strong> à côté du curseur le rappelle dans l’application</li>
+<li>
+<strong>Filtre de niveau taxonomique</strong> : Filtrer par Tous,
+Espèce, Genre, Famille, Ordre, Classe ou Infraspécifique</li>
+</ul>
+<p>Les suggestions sont toujours classées par score de similarité
+décroissant, la meilleure en premier. Le curseur choisit celles qui sont
+listées ; si plus de 20 le passent (faute de frappe dans un grand genre,
+seuil bas), les 20 meilleures sont affichées et une note le signale.
+Montez le curseur pour resserrer la liste, ou voyez
+<code>max_suggestions</code> plus bas pour changer cette limite.</p>
+<p>Chaque carte de suggestion affiche :</p>
+<ul>
+<li>Nom avec badge de similarité coloré</li>
+<li>Niveau taxonomique et famille</li>
+<li>Information de synonymie si applicable</li>
+<li>Bouton <strong>Sélectionner</strong> pour acceptation en un
+clic</li>
+</ul>
+<p><strong>Lire les couleurs.</strong> Les scores sont colorés sous
+forme de badges sur les cartes de cette étape — à côté de chaque
+suggestion approximative et de chaque résultat de recherche manuelle —
+et nulle part ailleurs. L’aperçu de l’étape Exporter est un tableau
+ordinaire, sans coloration conditionnelle. Lisez les badges ainsi :</p>
+<ul>
+<li>
+<strong>Appariement exact (100 %)</strong> : appariement parfait,
+pas de révision nécessaire</li>
 <li>
 <strong>Haute similarité (≥ 90 %, vert)</strong> : très probablement
 correct, un coup d’œil suffit</li>
 <li>
-<strong>Similarité moyenne (70–89 %, bleu)</strong> : correspondance
+<strong>Similarité moyenne (70–89 %, bleu)</strong> : appariement
 possible, à lire</li>
 <li>
 <strong>Basse similarité (&lt; 70 %)</strong> : incertain, à
@@ -423,7 +563,7 @@ trancher à la main. Les cartes de suggestions approximatives colorent
 50–69 % en jaune et le reste en gris ; les cartes de recherche manuelle
 passent directement au gris sous 70 %</li>
 <li>
-<strong>Pas de correspondance</strong> : nécessite une sélection
+<strong>Pas d’appariement</strong> : nécessite une sélection
 manuelle</li>
 </ul>
 <p>Un nom apparié par <code>genus_constrained</code> mérite plus de
@@ -431,51 +571,8 @@ confiance qu’un <code>fuzzy</code> de score équivalent : les candidats
 auxquels il a été comparé étaient restreints aux espèces d’un genre que
 l’application avait déjà reconnu.</p>
 </div>
-<div class="section level3">
-<h3 id="phase-6-révision-manuelle">Phase 6 : Révision Manuelle<a class="anchor" aria-label="anchor" href="#phase-6-r%C3%A9vision-manuelle"></a>
-</h3>
-<p>Pour les noms non appariés ou incertains, passez à l’onglet
-<strong>“Review”</strong> pour réviser manuellement et sélectionner les
-correspondances :</p>
-<div class="float">
-<img src="images/app-review-interface.gif" alt="Interface de révision manuelle"><div class="figcaption">Interface de révision manuelle</div>
-</div>
-<p>L’interface de révision fournit deux façons de trouver des
-correspondances :</p>
 <div class="section level4">
-<h4 id="panneau-de-suggestions-approximatives">Panneau de Suggestions Approximatives<a class="anchor" aria-label="anchor" href="#panneau-de-suggestions-approximatives"></a>
-</h4>
-<p>Affiche des suggestions automatiques classées par similarité avec des
-options de filtrage avancées :</p>
-<div class="float">
-<img src="images/app-review-suggestions.gif" alt="Suggestions approximatives avec filtres"><div class="figcaption">Suggestions approximatives avec filtres</div>
-</div>
-<p><strong>Options de filtrage :</strong></p>
-<ul>
-<li>
-<strong>Nombre de suggestions</strong> : Curseur pour afficher 5–30
-suggestions</li>
-<li>
-<strong>Similarité minimale</strong> : Ajuster le seuil
-(0.3–1.0)</li>
-<li>
-<strong>Filtre de niveau taxonomique</strong> : Filtrer par Tous,
-Espèce, Genre, Famille, Ordre, Classe ou Infraspécifique</li>
-</ul>
-<p>Les suggestions sont toujours classées par score de similarité
-décroissant, la meilleure en premier.</p>
-<p>Chaque carte de suggestion affiche :</p>
-<ul>
-<li>Nom avec badge de similarité coloré (vert ≥ 90 %, bleu ≥ 70 %, jaune
-≥ 50 %, gris en dessous)</li>
-<li>Niveau taxonomique et famille</li>
-<li>Information de synonymie si applicable</li>
-<li>Bouton <strong>Sélectionner</strong> pour acceptation en un
-clic</li>
-</ul>
-</div>
-<div class="section level4">
-<h4 id="panneau-de-recherche-manuelle">Panneau de Recherche Manuelle<a class="anchor" aria-label="anchor" href="#panneau-de-recherche-manuelle"></a>
+<h4 id="panneau-de-recherche-manuelle">Panneau de recherche manuelle<a class="anchor" aria-label="anchor" href="#panneau-de-recherche-manuelle"></a>
 </h4>
 <p>Pour les noms sans bonnes suggestions, utilisez la recherche manuelle
 :</p>
@@ -483,13 +580,11 @@ clic</li>
 <img src="images/app-review-manual-search.gif" alt="Interface de recherche manuelle"><div class="figcaption">Interface de recherche manuelle</div>
 </div>
 <ul>
-<li>Tapez n’importe quel terme de recherche pour interroger la référence
-taxonomique</li>
+<li>Tapez n’importe quel terme de recherche pour interroger le
+référentiel taxonomique</li>
 <li>Filtrez les résultats par niveau taxonomique</li>
-<li>Consultez les informations détaillées pour chaque
-correspondance</li>
-<li>Sélectionnez la bonne correspondance ou marquez comme “non
-résolu”</li>
+<li>Consultez les informations détaillées pour chaque résultat</li>
+<li>Sélectionnez le bon nom ou marquez comme “non résolu”</li>
 </ul>
 <p><strong>Navigation :</strong></p>
 <ul>
@@ -497,16 +592,15 @@ résolu”</li>
 parcourir les noms non appariés</li>
 <li>Le compteur de progression affiche les noms révisés
 vs. restants</li>
-<li>L’application mémorise vos sélections et met à jour automatiquement
-les résultats</li>
+<li>Chaque décision est appliquée aussitôt aux résultats, et enregistrée
+dans le projet</li>
 </ul>
 </div>
 </div>
 <div class="section level3">
-<h3 id="phase-7-exporter-les-résultats">Phase 7 : Exporter les Résultats<a class="anchor" aria-label="anchor" href="#phase-7-exporter-les-r%C3%A9sultats"></a>
+<h3 id="étape-5-téléchargez-les-résultats">Étape 5 : Téléchargez les résultats<a class="anchor" aria-label="anchor" href="#%C3%A9tape-5-t%C3%A9l%C3%A9chargez-les-r%C3%A9sultats"></a>
 </h3>
-<p>Passez à l’onglet <strong>“Export”</strong> pour télécharger votre
-jeu de données standardisé :</p>
+<p>Cette étape exporte le tableau standardisé :</p>
 <div class="float">
 <img src="images/app-export-options.gif" alt="Options d’export"><div class="figcaption">Options d’export</div>
 </div>
@@ -521,29 +615,33 @@ collaborateurs</li>
 <strong>RDS (.rds)</strong> : Format natif R préservant les types de
 données</li>
 </ul>
+<p><strong>Quelle colonne contient le nom à utiliser ?</strong>
+<code>corrected_name</code>. L’étape l’indique dans un encadré vert
+au-dessus de la description des colonnes, et <a href="#quel-nom-utiliser">Quel nom utiliser ?</a> ci-dessous explique à
+quoi servent les autres colonnes de noms.</p>
 <p><strong>Colonnes sélectionnables.</strong> Vos colonnes d’origine
 sont toujours incluses ; les trois groupes ci-dessous peuvent chacun
 être désactivés :</p>
 <ul>
 <li>
-<strong>IDs appariés</strong> — <code>idtax_n</code>,
+<strong>Identifiants des taxons</strong> — <code>idtax_n</code>,
 <code>idtax_good_n</code>
 </li>
 <li>
-<strong>Noms corrigés</strong> — <code>corrected_name</code>,
+<strong>Noms standardisés</strong> — <code>corrected_name</code>,
 <code>matched_name</code>
 </li>
 <li>
-<strong>Métadonnées de correspondance</strong> —
+<strong>Détails de l’appariement</strong> —
 <code>match_method</code>, <code>match_score</code>,
 <code>is_synonym</code>, <code>accepted_name</code>
 </li>
 </ul>
 <p>Les colonnes de référentiel ne constituent pas l’un de ces groupes :
 elles sont ajoutées dès lors qu’un référentiel autre que l’interne avait
-été choisi avant la correspondance, et accompagnent l’export dans tous
-les cas. L’identifiant de ligne interne <code>id_data</code> est
-toujours retiré.</p>
+été choisi avant l’appariement, et accompagnent l’export dans tous les
+cas. L’identifiant de ligne interne <code>id_data</code> est toujours
+retiré.</p>
 <p><strong>Ce que contient le fichier.</strong> L’export Excel place les
 noms sur une feuille nommée <code>taxonomy</code>. Lorsque les noms
 proviennent d’un référentiel autre que l’interne, une seconde feuille
@@ -551,27 +649,29 @@ nommée <code>citations</code> indique ce qu’il faut citer pour eux —
 voir <a href="#citer-le-referentiel">Citer le référentiel
 choisi</a>.</p>
 <p><strong>Descriptions des colonnes dans l’application.</strong> À côté
-de l’aperçu, l’onglet Export liste chaque colonne standardisée présente
-dans vos résultats avec une description d’une ligne de son contenu — le
-même contenu que <a href="#comprendre-les-colonnes-de-sortie">Comprendre
-les Colonnes de Sortie</a> ci-dessous. Seules les colonnes réellement
+de l’aperçu, l’étape liste chaque colonne standardisée présente dans vos
+résultats avec une description d’une ligne de son contenu — le même
+contenu que <a href="#comprendre-les-colonnes-de-sortie">Comprendre les
+Colonnes de Sortie</a> ci-dessous. Seules les colonnes réellement
 présentes sont décrites : la liste reflète donc les options que vous
 avez choisies, et non tout ce que l’application sait produire. Vos
 propres colonnes d’entrée sont conservées mais pas décrites une à une,
 l’application n’en sachant rien.</p>
 <p>Un tableau de prévisualisation montre les données avant l’export avec
 des contrôles de pagination.</p>
-<p>Cet onglet exporte les <strong>noms standardisés</strong>. Si vous
-voulez aussi y attacher des traits, poursuivez avec la phase suivante,
+<p><strong>Afficher le code R équivalent</strong>, sous l’export, donne
+le code R qui reproduit l’appariement depuis la console, avec les
+paramètres utilisés par cette exécution.</p>
+<p>Cette étape exporte les <strong>noms standardisés</strong>. Si vous
+voulez aussi y attacher des traits, poursuivez avec l’étape suivante,
 qui dispose de ses propres boutons de téléchargement.</p>
 </div>
 <div class="section level3">
-<h3 id="phase-8-enrichir-les-données-avec-des-traits">Phase 8 : Enrichir les Données avec des Traits<a class="anchor" aria-label="anchor" href="#phase-8-enrichir-les-donn%C3%A9es-avec-des-traits"></a>
+<h3 id="étape-6-ajouter-des-traits-facultatif">Étape 6 : Ajouter des traits (facultatif)<a class="anchor" aria-label="anchor" href="#%C3%A9tape-6-ajouter-des-traits-facultatif"></a>
 </h3>
-<p>Passez à l’onglet <strong>“Traits Enrichment”</strong> pour ajouter
-des traits au niveau de l’espèce à vos données appariées (nécessite une
-connexion à la base de données ; cet onglet est masqué en mode hors
-ligne) :</p>
+<p>Cette étape ajoute des traits au niveau de l’espèce à vos données
+appariées. Elle nécessite une connexion à la base de données : elle
+n’est donc pas proposée en mode hors ligne :</p>
 <div class="float">
 <img src="images/app-enrich-data-interface.png" alt="Interface d’enrichissement des traits"><div class="figcaption">Interface d’enrichissement des traits</div>
 </div>
@@ -611,10 +711,12 @@ plutôt que calculer directement dessus</li>
 <li>
 <strong>Sélectionner les colonnes à inclure</strong> :
 <ul>
-<li>Noms d’entrée originaux</li>
-<li>Noms corrigés</li>
-<li>IDs taxonomiques</li>
-<li>Métadonnées de correspondance</li>
+<li>Noms saisis originaux</li>
+<li>Noms standardisés (<code>corrected_name</code>,
+<code>matched_name</code>)</li>
+<li>Identifiants des taxons (<code>idtax_n</code>,
+<code>idtax_good_n</code>)</li>
+<li>Détails de l’appariement (méthode, score, synonymie)</li>
 </ul>
 </li>
 </ul>
@@ -635,9 +737,9 @@ trait) :</p>
 unique, pas par ligne d’entrée. Les noms d’entrée sont concaténés avec
 des séparateurs pipe.</p>
 <div class="section level4">
-<h4 id="panneau-sources-des-données">Panneau Sources des Données<a class="anchor" aria-label="anchor" href="#panneau-sources-des-donn%C3%A9es"></a>
+<h4 id="panneau-sources-de-données">Panneau Sources de données<a class="anchor" aria-label="anchor" href="#panneau-sources-de-donn%C3%A9es"></a>
 </h4>
-<p>Un sous-onglet <strong>Sources des données</strong> liste toutes les
+<p>Un sous-onglet <strong>Sources de données</strong> liste toutes les
 citations de traits utilisées, avec le nombre de mesures par source.
 Cela vous aide à suivre la provenance des données pour votre analyse et
 à citer les sources correctement.</p>
@@ -645,7 +747,7 @@ Cela vous aide à suivre la provenance des données pour votre analyse et
 <div class="section level4">
 <h4 id="télécharger-les-données-enrichies">Télécharger les données enrichies<a class="anchor" aria-label="anchor" href="#t%C3%A9l%C3%A9charger-les-donn%C3%A9es-enrichies"></a>
 </h4>
-<p>Inutile de revenir à l’onglet Export : chaque sous-onglet de
+<p>Inutile de revenir à l’étape Exporter : chaque sous-onglet de
 résultats porte son propre bouton de téléchargement vert.</p>
 <ul>
 <li>
@@ -661,14 +763,106 @@ existent</li>
 <code>taxa_traits_long_AAAAMMJJ.xlsx</code>, daté du jour du
 téléchargement. Chaque fichier contient une feuille <code>traits</code>
 et, dès lors que des citations ont été collectées, une seconde feuille
-<code>citations</code> reprenant la provenance du panneau Sources des
+<code>citations</code> reprenant la provenance du panneau Sources de
 données — les sources voyagent ainsi avec les données au lieu de rester
 dans l’application.</p>
-<p>L’onglet Export et ces boutons répondent à deux questions différentes
-: l’Export vous rend vos lignes avec les noms standardisés, tandis que
-ceux-ci vous donnent le tableau de traits construit à partir d’eux, une
-ligne par taxon.</p>
+<p>L’étape Exporter et ces boutons répondent à deux questions
+différentes : l’export vous rend vos lignes avec les noms standardisés,
+tandis que ceux-ci vous donnent le tableau de traits construit à partir
+d’eux, une ligne par taxon.</p>
 </div>
+</div>
+</div>
+<div class="section level2">
+<h2 id="projets">Projets : interrompre et reprendre plus tard<a class="anchor" aria-label="anchor" href="#projets"></a>
+</h2>
+<p>Apparier une longue liste prend du temps : plus d’une heure pour 10
+000 noms n’a rien d’exceptionnel. Un <strong>projet</strong> permet
+d’interrompre le travail et de le reprendre plus tard, avec les mêmes
+noms et les mêmes paramètres, sans tout recommencer.</p>
+<div class="section level3">
+<h3 id="ce-que-contient-un-projet">Ce que contient un projet<a class="anchor" aria-label="anchor" href="#ce-que-contient-un-projet"></a>
+</h3>
+<p>Un projet est créé lorsque vous cliquez sur <strong>Démarrer
+l’appariement</strong>. C’est un fichier unique, d’extension
+<code>.cafritaxo</code>, qui contient :</p>
+<ul>
+<li>les noms tels que vous les avez chargés, et le nom du fichier dont
+ils proviennent</li>
+<li>les paramètres : colonne des noms, option des auteurs, seuil de
+similarité, noms dans les résultats</li>
+<li>les résultats de l’appariement</li>
+<li>chacune de vos décisions de révision</li>
+<li>l’avancement d’un appariement interrompu</li>
+<li>l’étape que vous aviez atteinte</li>
+</ul>
+<p>Il porte le nom du fichier dont proviennent les noms, suivi de la
+date, par exemple <code>inventaire_2026-12-17</code>. La barre de
+projet, en haut de la page, affiche ce nom. Avant le premier
+appariement, elle indique qu’aucun projet n’existe encore.</p>
+<p>Si vous chargez d’autres noms, le projet ouvert reste tel qu’il a été
+enregistré, et le prochain appariement crée un nouveau projet.</p>
+</div>
+<div class="section level3">
+<h3 id="reprendre-le-travail">Reprendre le travail<a class="anchor" aria-label="anchor" href="#reprendre-le-travail"></a>
+</h3>
+<p>À l’étape 1, le panneau <strong>Reprendre un projet</strong> offre
+deux chemins :</p>
+<ul>
+<li>
+<strong>La liste des projets enregistrés</strong> : chacun indique
+son nom, la date de sa dernière modification, le nombre de noms qu’il
+contient et le nombre restant à réviser. Cliquez sur
+<strong>Ouvrir</strong>. <strong>Supprimer</strong> efface le fichier de
+votre ordinateur, après confirmation.</li>
+<li>
+<strong>Ouvrir un fichier de projet (.cafritaxo)</strong> : un
+fichier choisi sur votre ordinateur, par exemple téléchargé depuis
+l’application hébergée ou envoyé par un collègue.</li>
+</ul>
+<p>Rouvrir un projet restaure les noms, les paramètres, les résultats et
+les décisions de révision, et vous ramène à l’étape où vous vous étiez
+arrêté.</p>
+</div>
+<div class="section level3">
+<h3 id="un-appariement-interrompu">Un appariement interrompu<a class="anchor" aria-label="anchor" href="#un-appariement-interrompu"></a>
+</h3>
+<p>Un appariement s’arrête si vous fermez l’onglet du navigateur,
+quittez R ou perdez la connexion. L’avancement est enregistré toutes les
+20 secondes et à l’arrêt : vous perdez au plus les dernières secondes de
+travail. Rouvrez le projet, allez à l’étape Paramètres et cliquez sur
+<strong>Démarrer l’appariement</strong> : l’application propose de
+reprendre là où l’appariement s’est arrêté, ou de recommencer depuis le
+début.</p>
+</div>
+<div class="section level3">
+<h3 id="en-local-et-sur-lapplication-hébergée">En local et sur l’application hébergée<a class="anchor" aria-label="anchor" href="#en-local-et-sur-lapplication-h%C3%A9berg%C3%A9e"></a>
+</h3>
+<p>L’endroit où le projet est enregistré dépend de l’endroit où tourne
+l’application.</p>
+<ul>
+<li>
+<strong>En local</strong> (lancée depuis R) : le projet est
+<strong>enregistré automatiquement sur votre ordinateur</strong> au fil
+du travail, et listé sous <em>Reprendre un projet</em> au prochain
+lancement. Le dossier est fixé par l’argument <code>project_dir</code> ;
+par défaut, c’est un dossier <code>taxo_projects</code> sous
+<code>tools::R_user_dir("CafriplotsR", "data")</code>, qui ne dépend pas
+de votre répertoire de travail. <strong>Télécharger une copie</strong>,
+dans la barre de projet, enregistre le fichier ailleurs, par exemple
+pour l’envoyer à quelqu’un.</li>
+<li>
+<strong>Sur l’application hébergée</strong> : le serveur ne conserve
+pas les projets. Ils sont supprimés lorsque vous fermez la page.
+Utilisez <strong>Télécharger le projet</strong>, dans la barre de
+projet, pour garder votre travail. Lorsque des modifications n’ont pas
+encore été téléchargées, la barre le signale et le bouton passe à
+l’orange. Pour reprendre plus tard, ouvrez le fichier téléchargé à
+l’étape 1.</li>
+</ul>
+<p>Un fichier de projet peut passer d’un ordinateur à l’autre, et de
+l’application locale à l’application hébergée : un projet commencé sur
+l’application hébergée peut être terminé en local, et inversement.</p>
 </div>
 </div>
 <div class="section level2">
@@ -676,8 +870,77 @@ ligne par taxon.</p>
 </h2>
 <p>Vos colonnes d’origine sont toujours conservées. L’application ajoute
 les colonnes ci-dessous — les mêmes descriptions sont affichées dans
-l’application elle-même, à côté du tableau d’aperçu de l’onglet Export :
-vous n’avez donc pas à revenir ici pour les lire.</p>
+l’application elle-même, à côté du tableau d’aperçu de l’étape Exporter
+: vous n’avez donc pas à revenir ici pour les lire.</p>
+<div class="section level3">
+<h3 id="quel-nom-utiliser">Quel nom utiliser ?<a class="anchor" aria-label="anchor" href="#quel-nom-utiliser"></a>
+</h3>
+<p><strong>Utilisez <code>corrected_name</code>.</strong> C’est le nom
+valide (accepté) de chaque taxon, et la seule colonne de noms dont vous
+avez besoin pour vos analyses. Les autres colonnes de noms retracent le
+chemin suivi par l’application. Chaque nom passe par deux étapes —
+<em>votre nom saisi → <code>matched_name</code> →
+<code>corrected_name</code></em> :</p>
+<table class="table">
+<colgroup>
+<col width="20%">
+<col width="19%">
+<col width="17%">
+<col width="20%">
+<col width="21%">
+</colgroup>
+<thead><tr class="header">
+<th>Votre nom saisi</th>
+<th><code>matched_name</code></th>
+<th><code>is_synonym</code></th>
+<th><code>accepted_name</code></th>
+<th><code>corrected_name</code></th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Garcinea kola</td>
+<td>Garcinia kola</td>
+<td><code>FALSE</code></td>
+<td><em>(vide)</em></td>
+<td><strong>Garcinia kola</strong></td>
+</tr>
+<tr class="even">
+<td>Chlorophora excelsa</td>
+<td>Chlorophora excelsa</td>
+<td><code>TRUE</code></td>
+<td>Milicia excelsa</td>
+<td><strong>Milicia excelsa</strong></td>
+</tr>
+</tbody>
+</table>
+<ol style="list-style-type: decimal">
+<li>
+<strong>L’appariement</strong> associe votre nom saisi à une entrée
+du référentiel taxonomique. Cette entrée est le <strong>nom
+apparié</strong>, <code>matched_name</code> : l’orthographe est
+corrigée, mais il peut s’agir d’un synonyme.</li>
+<li>
+<strong>La résolution des synonymes</strong> remplace un synonyme
+par le nom accepté auquel il renvoie. Le résultat est
+<code>corrected_name</code>. Lorsque <code>matched_name</code> n’est pas
+un synonyme, les deux sont identiques.</li>
+</ol>
+<p>Les autres colonnes de noms documentent cette seconde étape ; ce ne
+sont pas des alternatives à <code>corrected_name</code> :
+<code>is_synonym</code> indique si un remplacement a eu lieu, et
+<code>accepted_name</code> n’est renseigné <strong>que</strong> pour les
+synonymes (vide sinon — c’est pourquoi il ne peut pas servir de colonne
+de référence). Lorsqu’un référentiel autre que l’interne a été choisi,
+<code>backbone_taxon_name</code> est de même déjà reporté dans
+<code>corrected_name</code>.</p>
+<p>L’application et ce guide emploient les mêmes mots pour cette chaîne
+: le <strong>nom saisi</strong> est le vôtre, le <strong>nom
+apparié</strong> est l’entrée du référentiel qui lui a été associée, et
+le <strong>nom accepté</strong> est le nom valide de ce taxon.</p>
+</div>
+<div class="section level3">
+<h3 id="toutes-les-colonnes-ajoutées">Toutes les colonnes ajoutées<a class="anchor" aria-label="anchor" href="#toutes-les-colonnes-ajout%C3%A9es"></a>
+</h3>
 <table class="table">
 <colgroup>
 <col width="40%">
@@ -689,34 +952,41 @@ vous n’avez donc pas à revenir ici pour les lire.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td><code>corrected_name</code></td>
+<td>
+<strong>Le nom à utiliser.</strong> Identique à
+<code>matched_name</code>, sauf lorsque <code>matched_name</code> est un
+synonyme : il contient alors le nom accepté à la place (ou le nom du
+référentiel choisi, si un référentiel a été choisi)</td>
+</tr>
+<tr class="even">
+<td><code>matched_name</code></td>
+<td>Nom du référentiel auquel votre nom saisi a été apparié, orthographe
+corrigée. Il peut s’agir d’un synonyme : utilisez
+<code>corrected_name</code> pour vos analyses</td>
+</tr>
+<tr class="odd">
 <td><code>idtax_n</code></td>
-<td>Identifiant du taxon apparié dans le référentiel taxonomique</td>
+<td>Identifiant de <code>matched_name</code> dans le référentiel
+taxonomique</td>
 </tr>
 <tr class="even">
 <td><code>idtax_good_n</code></td>
-<td>Identifiant du taxon accepté. Diffère de <code>idtax_n</code>
-lorsque le nom apparié est un synonyme</td>
+<td>Identifiant du taxon accepté dans le référentiel taxonomique.
+Diffère de <code>idtax_n</code> lorsque <code>matched_name</code> est un
+synonyme</td>
 </tr>
 <tr class="odd">
-<td><code>matched_name</code></td>
-<td>Nom trouvé dans le référentiel correspondant à votre nom d’entrée —
-il peut lui-même être un synonyme</td>
-</tr>
-<tr class="even">
-<td><code>corrected_name</code></td>
-<td>Nom standardisé final : le nom accepté lorsque la correspondance est
-un synonyme, ou le nom du référentiel choisi si un référentiel a été
-choisi</td>
-</tr>
-<tr class="odd">
-<td><code>accepted_name</code></td>
-<td>Nom accepté lorsque le nom apparié est un synonyme ; vide sinon</td>
-</tr>
-<tr class="even">
 <td><code>is_synonym</code></td>
 <td>
-<code>TRUE</code> lorsque le nom apparié est un synonyme d’un nom
-accepté</td>
+<code>TRUE</code> lorsque <code>matched_name</code> est un synonyme
+; <code>corrected_name</code> contient alors son nom accepté</td>
+</tr>
+<tr class="even">
+<td><code>accepted_name</code></td>
+<td>Renseigné uniquement lorsque <code>matched_name</code> est un
+synonyme : le nom accepté auquel il renvoie, déjà reporté dans
+<code>corrected_name</code>. Vide sinon</td>
 </tr>
 <tr class="odd">
 <td><code>match_method</code></td>
@@ -724,13 +994,13 @@ accepté</td>
 </tr>
 <tr class="even">
 <td><code>match_score</code></td>
-<td>Similarité entre votre nom d’entrée et le nom apparié, de 0 à 1 (1 =
-exact, ou correspondance que vous avez confirmée vous-même)</td>
+<td>Similarité entre votre nom saisi et <code>matched_name</code>, de 0
+à 1 (1 = exact, ou appariement que vous avez confirmé vous-même)</td>
 </tr>
 </tbody>
 </table>
 <p>Lorsqu’un référentiel autre que l’interne est choisi (voir <a href="#noms-issus-dun-autre-r%C3%A9f%C3%A9rentiel">Noms issus d’un autre
-référentiel</a>), quatre colonnes supplémentaires sont ajoutées et
+référentiel</a>), les colonnes ci-dessous sont ajoutées et
 <code>corrected_name</code> est <strong>remplacé</strong> par le nom de
 ce référentiel partout où il en existe un :</p>
 <table class="table">
@@ -745,7 +1015,9 @@ ce référentiel partout où il en existe un :</p>
 <tbody>
 <tr class="odd">
 <td><code>backbone_taxon_name</code></td>
-<td>Nom accepté dans le référentiel choisi</td>
+<td>Nom accepté dans le référentiel choisi, déjà reporté dans
+<code>corrected_name</code>
+</td>
 </tr>
 <tr class="even">
 <td><code>backbone_family</code></td>
@@ -762,7 +1034,7 @@ ce référentiel partout où il en existe un :</p>
 </tr>
 <tr class="odd">
 <td><code>name_source</code></td>
-<td>Référence ayant fourni <code>corrected_name</code> :
+<td>Référentiel ayant fourni <code>corrected_name</code> :
 <code>internal</code>, ou le code du référentiel choisi
 (<code>wcvp</code>, <code>apd</code>, …)</td>
 </tr>
@@ -773,6 +1045,7 @@ ce référentiel partout où il en existe un :</p>
 <code>wcvp_taxon_authors</code> et <code>wcvp_taxon_status</code>, ceux
 qu’elles portaient avant l’existence de tout autre référentiel, afin que
 les scripts écrits pour les versions antérieures les retrouvent.</p>
+</div>
 <div class="section level3">
 <h3 id="valeurs-de-match_method">Valeurs de <code>match_method</code><a class="anchor" aria-label="anchor" href="#valeurs-de-match_method"></a>
 </h3>
@@ -793,29 +1066,28 @@ exacts renvoient tous <code>exact</code> — voir la note ci-dessous</td>
 </tr>
 <tr class="even">
 <td><code>genus_constrained</code></td>
-<td>Le genre a été reconnu : la correspondance approximative a donc été
-restreinte aux espèces de ce genre. C’est généralement le résultat
+<td>Le genre a été reconnu : l’appariement approximatif a donc été
+restreint aux espèces de ce genre. C’est généralement le résultat
 approximatif le plus fiable</td>
 </tr>
 <tr class="odd">
 <td><code>fuzzy</code></td>
-<td>Correspondance approximative sur l’ensemble du référentiel, utilisée
+<td>Appariement approximatif sur l’ensemble du référentiel, utilisé
 lorsque le genre n’a pas été reconnu</td>
 </tr>
 <tr class="even">
 <td><code>manual</code></td>
-<td>Vous avez choisi cette correspondance vous-même dans l’onglet
-Review</td>
+<td>Vous avez choisi ce nom vous-même à l’étape Révision</td>
 </tr>
 <tr class="odd">
 <td><code>unresolved</code></td>
-<td>Vous avez marqué ce nom comme impossible à résoudre dans l’onglet
-Review</td>
+<td>Vous avez marqué ce nom comme impossible à résoudre à l’étape
+Révision</td>
 </tr>
 <tr class="even">
 <td><code>no_match</code></td>
-<td>La correspondance automatique n’a rien trouvé et le nom n’a pas
-encore été révisé</td>
+<td>L’appariement automatique n’a rien trouvé et le nom n’a pas encore
+été révisé</td>
 </tr>
 </tbody>
 </table>
@@ -829,9 +1101,9 @@ plutôt que d’attendre <code>exact_species</code> ou
 <code>exact_genus</code>, que l’application ne produit jamais.</p>
 <p>L’application ajoute également un identifiant de ligne interne
 <code>id_data</code> lorsque votre fichier n’en contient pas déjà un. Il
-sert à garder les lignes alignées durant la correspondance et la
-révision, et il est retiré de tous les exports : vous ne le verrez donc
-pas dans le fichier téléchargé.</p>
+sert à garder les lignes alignées durant l’appariement et la révision,
+et il est retiré de tous les exports : vous ne le verrez donc pas dans
+le fichier téléchargé.</p>
 </div>
 </div>
 <div class="section level2">
@@ -864,11 +1136,11 @@ termes d’un référentiel externe plutôt que du référentiel interne — le
 les Royal Botanic Gardens de Kew, l’<strong>African Plant Database
 (APD)</strong>, ou tout autre référentiel que la base de données taxa
 déclare comme source de noms. Un menu <strong>“Noms dans les
-résultats”</strong> apparaît dans la barre latérale, listant le
+résultats”</strong> apparaît à l’étape Paramètres, listant le
 référentiel interne et tous ceux qui sont disponibles ; il est absent
 lorsque la base n’en propose aucun, ainsi qu’en mode hors ligne, où
 aucun lien ne peut être suivi.</p>
-<p>Ce choix ne modifie pas la correspondance elle-même — les noms sont
+<p>Ce choix ne modifie pas l’appariement lui-même — les noms sont
 toujours appariés d’abord au référentiel interne — mais il change ce que
 rapporte la sortie. Choisir un référentiel ajoute quatre colonnes :</p>
 <ul>
@@ -888,17 +1160,16 @@ référentiel</li>
 Partout où le référentiel choisi contient le taxon,
 <code>corrected_name</code> devient son nom plutôt que celui du
 référentiel interne ; les taxons qui en sont absents conservent leur nom
-interne. La colonne <code>name_source</code> enregistre quelle référence
+interne. La colonne <code>name_source</code> enregistre quel référentiel
 a fourni chaque valeur (<code>internal</code>, ou le code du référentiel
 choisi), ce qui rend la substitution vérifiable — consultez-la avant de
-considérer que <code>corrected_name</code> provient d’une référence
+considérer que <code>corrected_name</code> provient d’un référentiel
 unique.</p>
 <p>Choisissez un référentiel lorsque vos résultats doivent s’aligner sur
 une liste de référence internationale, et laissez le menu sur le
 référentiel interne lorsque vous avez besoin de noms cohérents avec le
-reste de la base. Le choix doit être fait <strong>avant</strong> la
-correspondance, la consultation s’effectuant au cours de cette
-étape.</p>
+reste de la base. Le choix doit être fait <strong>avant</strong>
+l’appariement, la consultation s’effectuant au cours de cette étape.</p>
 <div class="section level4">
 <h4 id="citer-le-referentiel">Citer le référentiel choisi<a class="anchor" aria-label="anchor" href="#citer-le-referentiel"></a>
 </h4>
@@ -949,39 +1220,43 @@ elles. La phrase à coller se trouve dans <code>notes</code>.</p>
 </div>
 </div>
 <div class="section level3">
-<h3 id="ajuster-la-correspondance-approximative">Ajuster la Correspondance Approximative<a class="anchor" aria-label="anchor" href="#ajuster-la-correspondance-approximative"></a>
+<h3 id="ajuster-la-correspondance-approximative">Ajuster l’appariement approximatif<a class="anchor" aria-label="anchor" href="#ajuster-la-correspondance-approximative"></a>
 </h3>
-<p>La sensibilité de la correspondance se règle avec le champ
-<strong>Similarité minimale (%)</strong>, en haut de l’onglet Auto
-Match, à côté du bouton Démarrer la correspondance. Sa valeur initiale
-est de <strong>60 %</strong>.</p>
+<p>La sensibilité de l’appariement se règle avec le champ
+<strong>Similarité minimale (%)</strong>, à l’étape Paramètres, à côté
+du bouton Démarrer l’appariement. Sa valeur initiale est de <strong>60
+%</strong>.</p>
 <p>Des valeurs plus basses ratissent plus large mais peuvent inclure des
 faux positifs ; des valeurs plus élevées sont plus conservatrices mais
 laissent davantage de noms à réviser à la main. Le champ étant placé
 juste à côté du bouton, la bonne façon de s’en servir est d’exécuter, de
-lire les statistiques dans la barre latérale, d’ajuster puis de relancer
-sur la même liste — une décision prise au vu des noms que vous avez sous
-les yeux, plutôt que fixée à l’avance.</p>
+lire les effectifs à l’étape suivante, de revenir, d’ajuster puis de
+relancer sur la même liste — une décision prise au vu des noms que vous
+avez sous les yeux, plutôt que fixée à l’avance.</p>
 <p>Le seuil réellement utilisé par chaque exécution est conservé avec
 elle : il figure dans le script généré sous <strong>Afficher le code R
 équivalent</strong>, de sorte qu’une exécution reste reproductible sans
 que vous ayez à noter la valeur.</p>
-<p>Ce même seuil sert de valeur initiale au curseur <strong>Similarité
-min.</strong> de l’onglet Révision, qui filtre les suggestions
-proposées. Déplacer l’un ne déplace pas l’autre : le curseur de révision
-sert à élargir ou restreindre ce qui vous est montré pour un nom
-donné.</p>
+<p>Le curseur <strong>Similarité min. (%)</strong> de l’étape Révision
+est un réglage distinct. Il vaut lui aussi 60 % au départ, quel que soit
+le seuil utilisé par l’appariement, et ne filtre que les suggestions
+affichées pour le nom en cours de révision. Déplacer l’un ne déplace pas
+l’autre : le curseur de révision sert à élargir ou restreindre ce qui
+vous est montré pour un nom donné.</p>
+<p>Modifier le seuil après un appariement rend les résultats obsolètes :
+les étapes suivantes se ferment jusqu’à ce que l’appariement soit
+relancé (voir <a href="#modifier-un-param%C3%A8tre-apr%C3%A8s-un-appariement">Modifier un
+paramètre après un appariement</a>).</p>
 </div>
 <div class="section level3">
 <h3 id="augmenter-les-suggestions">Augmenter les Suggestions<a class="anchor" aria-label="anchor" href="#augmenter-les-suggestions"></a>
 </h3>
-<p>Afficher plus de suggestions de correspondance approximative par nom
-:</p>
+<p>Lister plus de suggestions par nom à l’étape Révision (le curseur de
+similarité choisit lesquelles ; ce paramètre ne fait que limiter une
+longue liste, et 50 au plus sont récupérées) :</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Afficher les 20 meilleures suggestions au lieu des 10 par défaut</span></span>
-<span><span class="fu"><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app</a></span><span class="op">(</span>max_suggestions <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
-<p>Vous pouvez aussi ajuster ceci de manière interactive dans l’onglet
-Review en utilisant le curseur.</p>
+<code class="sourceCode R"><span><span class="co"># Lister jusqu'à 40 suggestions au lieu des 20 par défaut</span></span>
+<span><span class="fu"><a href="../reference/launch_taxonomic_match_app.html">launch_taxonomic_match_app</a></span><span class="op">(</span>max_suggestions <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="mode-hors-ligne">Mode Hors Ligne<a class="anchor" aria-label="anchor" href="#mode-hors-ligne"></a>
@@ -990,14 +1265,14 @@ Review en utilisant le curseur.</p>
 <strong>“Utiliser hors ligne (référentiel en cache)”</strong> sur
 l’écran de connexion. L’application :</p>
 <ul>
-<li>Télécharge et met en cache la référence localement à la première
+<li>Télécharge et met en cache le référentiel localement à la première
 utilisation</li>
-<li>Effectue la correspondance de chaînes entièrement dans R via
+<li>Effectue la comparaison de chaînes entièrement dans R via
 <code>stringdist</code> (trigramme-Jaccard)</li>
-<li>Prend en charge la correspondance automatique, les suggestions
+<li>Prend en charge l’appariement automatique, les suggestions
 approximatives et la recherche manuelle</li>
-<li>Masque l’onglet Enrichissement par les traits (nécessite une
-connexion active)</li>
+<li>Ne propose pas l’étape Traits (elle nécessite une connexion
+active)</li>
 <li>Affiche un badge <strong>“Lecture seule”</strong> tout au long de la
 session</li>
 </ul>
@@ -1011,9 +1286,11 @@ session</li>
 <span>  data            <span class="op">=</span> <span class="cn">NULL</span>,          <span class="co"># Optionnel : pré-charger un data.frame</span></span>
 <span>  name_column     <span class="op">=</span> <span class="cn">NULL</span>,          <span class="co"># Optionnel : pré-sélectionner une colonne</span></span>
 <span>  language        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fr"</span>, <span class="st">"en"</span><span class="op">)</span>, <span class="co"># Langue de l'interface (par défaut : "fr")</span></span>
-<span>  max_suggestions <span class="op">=</span> <span class="fl">10</span>,            <span class="co"># Max suggestions par nom non apparié</span></span>
+<span>  max_suggestions <span class="op">=</span> <span class="fl">20</span>,            <span class="co"># Suggestions listées au plus par nom en Révision</span></span>
 <span>  mode            <span class="op">=</span> <span class="st">"interactive"</span>, <span class="co"># Mode de révision ("interactive" ou "batch")</span></span>
-<span>  launch.browser  <span class="op">=</span> <span class="cn">TRUE</span>           <span class="co"># Ouvrir l'application dans le navigateur</span></span>
+<span>  launch.browser  <span class="op">=</span> <span class="cn">TRUE</span>,          <span class="co"># Ouvrir l'application dans le navigateur</span></span>
+<span>  project_dir     <span class="op">=</span> <span class="cn">NULL</span>           <span class="co"># Dossier des projets (par défaut : sous</span></span>
+<span>                                   <span class="co">#   tools::R_user_dir("CafriplotsR", "data"))</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
@@ -1038,34 +1315,34 @@ connexion) pour travailler sans connexion active à la base de
 données.</p>
 </div>
 <div class="section level3">
-<h3 id="pas-de-correspondances-approximatives-trouvées">Pas de Correspondances Approximatives Trouvées<a class="anchor" aria-label="anchor" href="#pas-de-correspondances-approximatives-trouv%C3%A9es"></a>
+<h3 id="aucune-suggestion-approximative-trouvée">Aucune suggestion approximative trouvée<a class="anchor" aria-label="anchor" href="#aucune-suggestion-approximative-trouv%C3%A9e"></a>
 </h3>
 <p><strong>Problème</strong> : Aucune suggestion n’apparaît pour les
 noms non appariés</p>
 <p><strong>Causes possibles</strong> : - Le champ <strong>Similarité
-minimale (%)</strong> de l’onglet Auto Match est réglé trop haut - Les
+minimale (%)</strong> de l’étape Paramètres est réglé trop haut - Les
 noms taxonomiques contiennent des fautes de frappe ou un formatage non
-standard - Les noms ne sont pas présents dans la référence taxonomique
+standard - Les noms ne sont pas présents dans le référentiel taxonomique
 (ex. taxons non africains)</p>
 <p><strong>Solutions</strong> : - Diminuer <strong>Similarité minimale
-(%)</strong> dans l’onglet Auto Match et relancer, ou élargir le curseur
-<strong>Similarité min.</strong> de l’onglet Révision - Utiliser le
+(%)</strong> à l’étape Paramètres et relancer, ou baisser le curseur
+<strong>Similarité min. (%)</strong> de l’étape Révision - Utiliser le
 filtre de niveau taxonomique pour chercher au niveau du genre ou de la
 famille - Nettoyer les noms en entrée (supprimer les espaces
 supplémentaires, corriger les fautes évidentes) - Vérifier que les noms
 sont des taxons africains</p>
 </div>
 <div class="section level3">
-<h3 id="performance-de-correspondance-lente">Performance de Correspondance Lente<a class="anchor" aria-label="anchor" href="#performance-de-correspondance-lente"></a>
+<h3 id="performance-de-correspondance-lente">Appariement lent<a class="anchor" aria-label="anchor" href="#performance-de-correspondance-lente"></a>
 </h3>
-<p><strong>Problème</strong> : La correspondance prend très longtemps
-pour les grands jeux de données</p>
+<p><strong>Problème</strong> : L’appariement prend très longtemps pour
+les grands jeux de données</p>
 <p><strong>Solutions</strong> : - <strong>Lancer l’application en local
 plutôt que d’utiliser la copie hébergée.</strong> L’application hébergée
 à l’adresse <a href="https://cafri-taxomatch.lab.sspcloud.fr" class="external-link uri">https://cafri-taxomatch.lab.sspcloud.fr</a> est souvent
 nettement plus lente que la même application sur votre propre ordinateur
 portable, et non parce que le serveur serait petit. Il est partagé.
-Chaque correspondance lancée là-bas se dispute le même quota de CPU que
+Chaque appariement lancé là-bas se dispute le même quota de CPU que
 celles de tous les autres utilisateurs, et ce quota relève de la
 capacité de pointe plutôt que d’une réservation : sur un nœud SSP Cloud
 chargé, vous pouvez en obtenir moins que ce que le plafond laisse
@@ -1073,13 +1350,16 @@ espérer. À cela s’ajoutent le téléversement de votre fichier avant tout
 traitement et un aller-retour réseau à chaque clic. En local, la machine
 est à vous seul. La copie hébergée existe pour la commodité et pour les
 personnes qui n’utilisent pas R — pour une longue liste que vous traitez
-vous-même, lancez-la depuis R. - Activer le <strong>mode hors
-ligne</strong> : la correspondance s’exécute localement via
-<code>stringdist</code>, sans allers-retours vers la base de données -
-Utiliser le traitement par lots à la place :
-<code><a href="../reference/match_taxonomic_names.html">match_taxonomic_names()</a></code> pour un flux de travail
-programmatique - Traiter les données en morceaux (diviser les grands
-jeux de données)</p>
+vous-même, lancez-la depuis R. - <strong>Laisser travailler le
+projet.</strong> Un long appariement n’a pas à être terminé en une seule
+séance : le travail est enregistré comme projet, et un appariement
+interrompu reprend là où il s’est arrêté. Voir <a href="#projets">Projets</a>. Sur l’application hébergée, pensez à
+télécharger le projet. - Activer le <strong>mode hors ligne</strong> :
+l’appariement s’exécute localement via <code>stringdist</code>, sans
+allers-retours vers la base de données - Utiliser le traitement par lots
+à la place : <code><a href="../reference/match_taxonomic_names.html">match_taxonomic_names()</a></code> pour un flux de
+travail programmatique - Traiter les données en morceaux (diviser les
+grands jeux de données)</p>
 </div>
 </div>
 <div class="section level2">
@@ -1091,17 +1371,18 @@ jeux de données)</p>
 <ul>
 <li>Exploration interactive des données</li>
 <li>Vous préférez les interfaces visuelles</li>
-<li>Le jeu de données est de petite à moyenne taille (&lt;5 000
-lignes)</li>
-<li>Besoin de réviser manuellement les correspondances incertaines</li>
-<li>Apprentissage du processus de correspondance</li>
+<li>Besoin de réviser manuellement les appariements incertains</li>
+<li>Une longue liste doit être traitée en plusieurs séances :
+l’application la conserve comme <a href="#projets">projet</a>
+</li>
+<li>Apprentissage du processus d’appariement</li>
 </ul>
 </div>
 <div class="section level3">
 <h3 id="utilisez-match_taxonomic_names-quand">Utilisez <code>match_taxonomic_names()</code> quand :<a class="anchor" aria-label="anchor" href="#utilisez-match_taxonomic_names-quand"></a>
 </h3>
 <ul>
-<li>Traitement de grands jeux de données (&gt;5 000 lignes)</li>
+<li>Traitement de grands jeux de données sans révision manuelle</li>
 <li>Automatisation des flux de travail dans des scripts</li>
 <li>Intégration avec des pipelines de données</li>
 <li>La reproductibilité est critique (<em>NE JAMAIS SUPPRIMER LA COLONNE
@@ -1131,17 +1412,17 @@ CONTENANT LE NOM ORIGINAL</em>)</li>
 </h2>
 <ul>
 <li>
-<code><a href="../reference/match_taxonomic_names.html">match_taxonomic_names()</a></code> : Fonction de correspondance
+<code><a href="../reference/match_taxonomic_names.html">match_taxonomic_names()</a></code> : Fonction d’appariement
 sous-jacente pour usage programmatique</li>
 <li>
-<code><a href="../reference/query_taxa.html">query_taxa()</a></code> : Interroger directement la référence
+<code><a href="../reference/query_taxa.html">query_taxa()</a></code> : Interroger directement le référentiel
 taxonomique</li>
 <li>
 <code><a href="../reference/match_tax.html">match_tax()</a></code> : Fonction simple de recherche
 taxonomique</li>
 <li>
 <code><a href="../reference/launch_taxo_backbone_app.html">launch_taxo_backbone_app()</a></code> : Outil interactif pour
-explorer la référence taxonomique</li>
+explorer le référentiel taxonomique</li>
 <li>
 <code><a href="../articles/using-query-plots-fr.html">vignette("using-query-plots-fr")</a></code> : Guide pour
 interroger les données de parcelles</li>
@@ -1160,19 +1441,21 @@ spéciaux</li>
 taxonomiques sont dans votre jeu de données</li>
 <li>
 <strong>Utilisez le mode multi-colonnes</strong> : Si vous avez des
-colonnes séparées genre/espèce/famille, combinez-les pour une meilleure
-correspondance</li>
+colonnes séparées genre/espèce/famille, combinez-les pour une meilleur
+appariement</li>
 <li>
 <strong>Filtrez par niveau taxonomique</strong> : Utilisez le filtre
-de niveau dans l’onglet Review pour trouver des correspondances au genre
-ou à la famille</li>
+de niveau de l’étape Révision pour trouver des noms au rang du genre ou
+de la famille</li>
 <li>
-<strong>Examinez les scores de correspondance</strong> : N’acceptez
-pas aveuglément les correspondances à faible similarité (&lt;0.6)</li>
+<strong>Examinez les scores d’appariement</strong> : N’acceptez pas
+aveuglément les appariements à faible similarité (&lt; 60 %)</li>
 <li>
-<strong>Utilisez le point de reprise</strong> : L’application
-sauvegarde automatiquement votre progression — si vous fermez l’onglet,
-vous pouvez reprendre là où vous vous étiez arrêté</li>
+<strong>Utilisez les projets</strong> : l’application enregistre
+votre travail comme projet dès le premier appariement — si vous fermez
+l’onglet, rouvrez le projet sous <em>Reprendre un projet</em> et
+reprenez là où vous vous étiez arrêté. Sur l’application hébergée,
+téléchargez-le d’abord</li>
 <li>
 <strong>Gardez l’exécution reproductible</strong> : le seuil utilisé
 par une exécution est inscrit dans le script sous <strong>Afficher le
@@ -1180,7 +1463,7 @@ code R équivalent</strong> — copiez-le plutôt que de noter la valeur à
 la main</li>
 <li>
 <strong>Citez les sources des données</strong> : Consultez le
-panneau Sources des données dans l’onglet Traits pour les citations à
+panneau Sources de données de l’étape Traits pour les citations à
 inclure dans vos méthodes et, si vous avez choisi un référentiel autre
 que l’interne, citez-le également — voir <a href="#citer-le-referentiel">Citer le référentiel choisi</a>
 </li>
@@ -1204,12 +1487,13 @@ que l’interne, citez-le également — voir <a href="#citer-le-referentiel">Ci
 <span></span>
 <span><span class="co"># 3. Dans l'application :</span></span>
 <span><span class="co">#    - S'authentifier (ou choisir le mode hors ligne)</span></span>
-<span><span class="co">#    - Revoir les correspondances automatiques dans l'onglet Auto Match</span></span>
-<span><span class="co">#    - Utiliser l'onglet Review pour résoudre les noms non appariés</span></span>
-<span><span class="co">#    - Choisir optionnellement un autre référentiel pour les noms en sortie</span></span>
-<span><span class="co">#    - Enrichir optionnellement avec des traits dans l'onglet Traits Enrichment</span></span>
-<span><span class="co">#      (consulter le panneau Sources des données pour les citations)</span></span>
-<span><span class="co">#    - Exporter comme "inventaire_forestier_standardise.xlsx"</span></span>
+<span><span class="co">#    - Noms : vérifier l'aperçu de species_name (l'étape Données est sautée)</span></span>
+<span><span class="co">#    - Paramètres : vérifier le seuil et, éventuellement, un autre</span></span>
+<span><span class="co">#      référentiel pour les noms en sortie ; puis Démarrer l'appariement</span></span>
+<span><span class="co">#    - Révision : résoudre les noms non appariés</span></span>
+<span><span class="co">#    - Exporter : télécharger "inventaire_forestier_standardise.xlsx"</span></span>
+<span><span class="co">#    - Traits (facultatif) : enrichir avec des traits</span></span>
+<span><span class="co">#      (consulter le panneau Sources de données pour les citations)</span></span>
 <span></span>
 <span><span class="co"># 4. Continuer l'analyse avec les données standardisées</span></span>
 <span><span class="va">standardized</span> <span class="op">&lt;-</span> <span class="fu">readxl</span><span class="fu">::</span><span class="fu"><a href="https://readxl.tidyverse.org/reference/read_excel.html" class="external-link">read_excel</a></span><span class="op">(</span><span class="st">"inventaire_forestier_standardise.xlsx"</span><span class="op">)</span></span>

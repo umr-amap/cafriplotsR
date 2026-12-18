@@ -16,7 +16,8 @@ get_individual_aggregated_features(
   aggregation_mode = c("auto", "mean", "last", "mode", "concat"),
   include_measurement_ids = FALSE,
   census_strategy = c("last", "first", "mean"),
-  con = NULL
+  con = NULL,
+  include_same_tree = TRUE
 )
 ```
 
@@ -63,6 +64,12 @@ get_individual_aggregated_features(
 - con:
 
   Database connection
+
+- include_same_tree:
+
+  Logical. Also aggregate the measurements of the other rows of the same
+  tree (`id_n_reference`) recorded without a census. Default `TRUE`. See
+  \[query_individual_features()\].
 
 ## Value
 

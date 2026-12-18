@@ -33,9 +33,13 @@ off \`idtax_individual_f\`.
 
 A list with \`idtax_n\`, \`original_tax_name\`, \`idtax_f\`,
 \`specimen\` (\`NULL\` or a one-row data frame), \`idtax_specimen_f\`,
-\`idtax_individual_f\`, \`governed_by\` (\`"specimen"\` or
-\`"individual"\`), \`is_synonym\`, and \`names\` (idtax as character -\>
-taxon name). \`NULL\` when there is no such individual.
+\`idtax_individual_f\`, \`governed_by\` (\`"specimen"\`, \`"group"\` or
+\`"individual"\`), \`id_n_group\` (the reference of its tree, its own
+id_n when unlinked), \`group_members\` (id_n of every visible row of the
+tree), \`idtax_group_n\` (the idtax_n that governs without a specimen)
+and \`idtax_group_from\` (the row it is stored on), \`is_synonym\`, and
+\`names\` (idtax as character -\> taxon name). \`NULL\` when there is no
+such individual.
 
 ## Details
 
@@ -46,3 +50,12 @@ here changes nothing an extraction will show.
 The linked specimen is picked the way \`merge_individuals_taxa()\` picks
 it: highest \`linktypelist.priority\` first, then the most recent
 determination date.
+
+An individual linked to the other rows of its tree through
+\`id_n_reference\` is resolved over that group, as
+\`merge_individuals_taxa()\` does: the specimen is picked among the
+links of every member, and without one the most precise \`idtax_n\`
+among the rows applies (the reference's on a tie). When that \`idtax_n\`
+is stored on another row, the individual is governed by \`"group"\`:
+correcting its own \`idtax_n\` changes nothing an extraction shows
+unless it becomes the most precise.

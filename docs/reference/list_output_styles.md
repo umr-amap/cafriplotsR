@@ -12,8 +12,7 @@ list_output_styles()
 
 ## Value
 
-A \[tibble\]\[tibble::tibble-package\] with one row per style and the
-columns:
+A tibble with one row per style and the columns:
 
 - \`name\`:
 
@@ -62,7 +61,7 @@ list_output_styles()
 #> 2 standa… Standard o… ""                                15                    11
 #> 3 perman… Organized … "censuses, heigh…                 18                    17
 #> 4 perman… Organized … "censuses, heigh…                 17                    14
-#> 5 transe… Simplified… ""                                11                    10
+#> 5 transe… Simplified… ""                                11                    12
 #> 6 full    Complete e… ""                                NA                    NA
 #> 7 census… One row pe… ""                                13                    10
 #> # ℹ 2 more variables: n_keep_patterns <int>, n_remove_patterns <int>

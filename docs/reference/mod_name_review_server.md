@@ -9,10 +9,11 @@ mod_name_review_server(
   id,
   match_results,
   mode = "interactive",
-  max_suggestions = 10,
+  max_suggestions = 20,
   min_similarity = .default_min_similarity(),
   i18n,
-  backbone = shiny::reactive(NULL)
+  backbone = shiny::reactive(NULL),
+  restore = NULL
 )
 ```
 
@@ -32,7 +33,7 @@ mod_name_review_server(
 
 - max_suggestions:
 
-  Integer, maximum suggestions per name
+  Integer, most suggestions listed per name
 
 - min_similarity:
 
@@ -48,6 +49,14 @@ mod_name_review_server(
   Reactive returning the cached backbone tibble (or NULL). When
   non-NULL, custom searches and selection lookups go through the cached
   backbone — required for offline mode.
+
+- restore:
+
+  Optional reactive returning decisions saved in a project: a list with
+  \`decisions\` (named list, as in the returned \`decisions\`) and
+  \`params\` (the \`params\` of the matching results they were made on,
+  or \`NULL\`). They are applied once matching results with the same
+  name column and the same names are available.
 
 ## Value
 

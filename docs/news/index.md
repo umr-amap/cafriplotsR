@@ -4,6 +4,58 @@
 
 #### Breaking Changes
 
+- **[`safe_delete_individuals()`](https://umr-amap.github.io/cafriplotsR/reference/safe_delete_individuals.md)
+  and
+  [`safe_delete_plot()`](https://umr-amap.github.io/cafriplotsR/reference/safe_delete_plot.md)
+  refuse to leave an individual pointing at a deleted one**
+  (`R/safe_delete_individuals.R`, `R/safe_delete_plot.R`) -
+  `stem_grouping` holds the `id_n` of the main stem, and nothing checked
+  it, so deleting a main stem left its secondary stems naming an
+  individual that no longer existed. With small trees now linked to
+  trees of the 1 ha plot, the stem left behind can be in another plot
+
+  - New argument `linked_individuals = c("stop", "detach")`. The default
+    refuses and lists them; `"detach"` keeps them, clears the link, and
+    returns them in `summary$detached`. A dry run reports them either
+    way
+  - The links are cleared in one transaction before anything is deleted,
+    and the number of rows changed is checked, because row-level
+    security can hide a row from an `UPDATE` without an error
+  - In
+    [`safe_delete_plot()`](https://umr-amap.github.io/cafriplotsR/reference/safe_delete_plot.md)
+    it is independent of `child_plots`: detaching a child plot does not
+    detach its stems. `id_n_previous` is followed too once the column
+    exists
+
+- **[`process_stems()`](https://umr-amap.github.io/cafriplotsR/reference/process_stems.md)
+  concatenates within a plot** (`R/functions_manip_db.R`) - used by
+  `query_plots(concatenate_stem = TRUE)`. Stems of two plots linked by
+  `stem_grouping` are no longer merged into one row. A group whose main
+  stem is not in the result takes the `id_n` of its first stem, not that
+  of the absent main stem
+
+- **Tags are returned as text labels by the OpenForis processors and the
+  import paths** (`R/openforis_processing.R`,
+  `R/openforis_new_plot_processing.R`,
+  `R/openforis_small_tree_processing.R`,
+  `R/import_individuals_validation.R`) -
+  [`process_openforis_census()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_census.md),
+  [`process_openforis_new_plot()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_new_plot.md)
+  and
+  [`process_openforis_small_trees()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_small_trees.md)
+  now return `tag` (and `multi_tiges_id`, `group_tag`) as character -
+  `"22.10"`, not `22.1`.
+  [`.generate_sequential_tags()`](https://umr-amap.github.io/cafriplotsR/reference/dot-generate_sequential_tags.md)
+  keeps a text tag column as text. Code that does arithmetic on these
+  columns should go through
+  [`.tag_numeric()`](https://umr-amap.github.io/cafriplotsR/reference/dot-tag_numeric.md);
+  sorting should use
+  [`.tag_order()`](https://umr-amap.github.io/cafriplotsR/reference/dot-tag_order.md)
+  or
+  [`.plot_tag_order()`](https://umr-amap.github.io/cafriplotsR/reference/dot-plot_tag_order.md),
+  since [`sort()`](https://rdrr.io/r/base/sort.html) on labels puts
+  `"22.10"` before `"22.2"`
+
 - **`get_database_fk()` removed** - superseded by
   `draw_database_structure()` in
   `inst/scripts/draw_database_structure.R`, which is a script rather
@@ -365,6 +417,397 @@
   `data_traits_measures`.
 
 #### New Features
+
+- **The taxonomic matching app saves its work as a project that can be
+  reopened later** (`R/taxo_project_store.R`,
+  `R/shiny_app_taxonomic_match.R`, `R/mod_auto_matching.R`,
+  `R/mod_name_review.R`, `R/mod_column_select.R`,
+  `R/mod_data_input.R`) - matching 10 000 names takes more than an hour,
+  and a browser tab closed by mistake meant starting again from the
+  upload. The checkpoint that let a run resume lived in
+  [`tempdir()`](https://rdrr.io/r/base/tempfile.html), was found only by
+  uploading the same file with the same column, and left out both the
+  settings and every review decision
+
+  - Starting the matching creates a project: one `.cafritaxo` file
+    (SQLite) holding the names as loaded, the settings, the matching
+    results, the review decisions, the step reached and the checkpoint
+    of a run in progress. It is written as the work goes; the checkpoint
+    is copied from the matching worker every 20 seconds and when the run
+    stops. A quick lookup that is never run leaves no file behind
+  - Reopening a project puts everything back and returns to the step it
+    was left at; an interrupted run resumes from its checkpoint when
+    Start is clicked. Results are only restored onto the same names and
+    the same name column they were computed from
+  - Locally, projects are saved in
+    `tools::R_user_dir("CafriplotsR", "data")/taxo_projects`, or in the
+    folder given by the new `project_dir` argument of
+    [`launch_taxonomic_match_app()`](https://umr-amap.github.io/cafriplotsR/reference/launch_taxonomic_match_app.md),
+    and listed under *Continue a project* on the first step, where they
+    can be opened or deleted
+  - On the hosted app nothing is kept on the server, which is shared
+    between visitors and wiped on every redeploy: the project lives in a
+    folder of the session, removed when it ends. A bar at the top of the
+    page offers it for download and says when there are changes not
+    downloaded yet; the file is opened again on the first step. A
+    project file moves freely between computers, and between the local
+    and the hosted app
+  - Closing the tab still stops a run; what is lost is the name being
+    processed, or at worst about the last minute of matching if R itself
+    is killed
+
+- **The author option of the taxonomic matching app explains itself on
+  an example** (`R/mod_column_select.R`) - *Match with author names*
+  said only “slower but more precise”. It now shows what changes for
+  `Afzelia africana Sm. ex Pers.`: unticked, the author is ignored;
+  ticked, it chooses between homonyms and ranks suggestions, without
+  ever preventing a match on the name
+
+- **The taxonomic matching app walks through the work one step at a
+  time** (`R/shiny_app_taxonomic_match.R`, `R/taxo_match_wizard.R`,
+  `R/mod_auto_matching.R`) -
+  [`launch_taxonomic_match_app()`](https://umr-amap.github.io/cafriplotsR/reference/launch_taxonomic_match_app.md)
+  used to show everything at once: data input, column selection and the
+  output backbone in a sidebar, four tabs beside them and an *About this
+  app* panel above. Nothing said where to start, and the matching could
+  be run before the options that change its result had been seen
+
+  - Six steps, one on screen at a time: Data, Names, Settings, Review,
+    Export, Traits (the last one is not offered offline). A step bar
+    shows where the user is and reopens the steps already visited; Back
+    and Next stay at the bottom of the window, and Next is greyed out,
+    with the reason beside it, until the current step is done
+  - The similarity threshold and *Names in the output* (with its
+    citation) are together on the Settings step, beside a *Ready to run*
+    summary of what the run will use - unique names, rows, name column,
+    author names, threshold, backbone - and the button that starts it
+  - Changing the threshold or the backbone after a run marks its results
+    out of date: the later steps stay closed until the matching runs
+    again, so results made with other settings can no longer be exported
+    unnoticed
+  - While a run is in progress, Back, the step bar and the settings are
+    locked; a finished run moves on to the review step. Loading a new
+    file sends the user through the Names step again. Data handed in
+    from R opens on the Names step
+  - Every step’s module stays mounted, so going back to look at
+    something does not lose the review in progress. The modules are
+    unchanged apart from `mod_auto_matching`, which now receives the
+    threshold from the app and reports when a run is in progress
+  - The vignettes still describe the former tabbed layout
+
+- **[`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+  says how the linked herbarium specimen relates to the individual**
+  (`R/taxonomic_update_functions_old.R`, `R/same_tree_identity.R`,
+  `R/output_styles_config.R`, `R/column_documentation.R`) - new column
+  `specimen_link_type`: `type_individual` when the specimen was
+  collected from this tree, `referenced_individual` when it was
+  collected from another tree and used as a reference for its
+  identification. It is the `linktype` of the link
+  [`merge_individuals_taxa()`](https://umr-amap.github.io/cafriplotsR/reference/merge_individuals_taxa.md)
+  picked, falling back to the legacy free-text `type` column of
+  `data_link_specimens` for older links
+
+  - `suffix` (of the collection number) and `specimen_link_type` join
+    `colnbr` and `colnam_specimen` in the default individuals columns
+  - The four specimen columns are described by
+    [`describe_columns()`](https://umr-amap.github.io/cafriplotsR/reference/describe_columns.md)
+    under the category “Herbarium specimen”; they exist in no database
+    table under those names, so they had no description before
+
+- **[`add_taxa_from_backbones()`](https://umr-amap.github.io/cafriplotsR/reference/add_taxa_from_backbones.md)
+  takes a spreadsheet of names** (`R/taxa_batch_add.R`) - a data frame,
+  such as one read with
+  [`readxl::read_excel()`](https://readxl.tidyverse.org/reference/read_excel.html):
+  its only column, or else its column named `input_name`, `name`,
+  `names`, `taxon`, `taxa` or `species` (any case). A data frame with a
+  `status` column is still read as the review table of a dry run coming
+  back
+
+- **[`process_openforis_census()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_census.md)
+  reads the remeasure export, and several devices at once**
+  (`R/openforis_processing.R`) - the remeasure form, the standard since
+  the Bouamir census of November 2026, puts the tagged trees in
+  `arbre.xlsx` and the recruits in `recrue.xlsx`, and shows the previous
+  POM, light and observations, asking whether they changed.
+  `format = "auto"` (default) detects it; `"legacy"` still reads the
+  single tree table. With `carry_forward = TRUE` (default) the previous
+  value is recorded for this census on live stems where it did not
+  change
+
+  - `data_dir`, `tree_file`, `recruit_file` and `plot_file` take one
+    path per device and read them together; a tag entered on two devices
+    is reported in `duplicated_stems`
+  - `census` can differ between plots: a vector named by plot, or a data
+    frame with `plot_name` and `census`
+  - New elements in the result: `new_stems` (recruits that are a new
+    stem of an existing tree, to link to it), `dropped_specimens`
+    (numbers left on stems not marked as collected), `carried_forward`
+    and `format`
+
+- **[`generate_herbarium_labels()`](https://umr-amap.github.io/cafriplotsR/reference/generate_herbarium_labels.md)
+  prints classical herbarium labels, six per A4 page**
+  (`R/generate_herbarium_labels.R`) - to cut out and glue on mounted
+  sheets: a header shared by all labels (title, subtitle, up to two
+  logos), country and family, the name with its determiner and
+  determination date, the locality with plot and coordinates, habitat
+  and description paragraphs, collector, number and collection date, and
+  a footer built from columns and static text. Text that does not fit is
+  set smaller (down to 6 pt), then cropped, and never spills onto the
+  next label. An absent column prints blank. Logos need `png` or `jpeg`,
+  added to Suggests
+
+- **The specimen linking app reviews every link of a tree, new and
+  stored** (`R/specimen_link_review.R`, `R/mod_taxonomic_validator.R`,
+  `R/mod_link_executor.R`) - Step 5 of
+  [`launch_individual_specimen_linking_app()`](https://umr-amap.github.io/cafriplotsR/reference/launch_individual_specimen_linking_app.md)
+  used to show one proposed link per individual, with no sight of what
+  was already in `data_link_specimens`. It now groups, per tree, the
+  links proposed from `herbarium_nbe_type` / `herbarium_nbe_char` and
+  the links stored in the database, each with a tick box
+
+  - **Stored links can be removed**: unticking one deletes it in Step 6.
+    Removals and creations are written in one transaction, rolled back
+    on any error, and the number of rows deleted is checked, since
+    row-level security can hide a row from a `DELETE` without an error
+  - Each tree shows the identification it has now and the one it would
+    have after the changes, following `idtax_individual_f`: the
+    highest-priority link, then the latest determination, across the
+    rows of the same tree linked by `id_n_reference`. Checks are
+    recomputed on every tick: a specimen typed to two trees blocks
+    confirmation, while specimens that disagree with each other or with
+    the field identification are flagged
+  - The field identification (`idtax_n`, synonymy resolved) shows when
+    it was last changed and by whom, from
+    `followup_updates_individuals`, or the first census year when it
+    never was; the specimen identification shows its determiner and
+    determination date (`detby`, `dety`)
+  - Filters by plot and by kind of tree (with new links, with issues,
+    whose identification changes, with removals, with specimens not
+    found), and buttons that tick or untick the links shown. Ticking a
+    link keeps the table where it was, instead of jumping back to the
+    top
+  - Step 6 shows the links to create and to remove and the trees
+    changing identification, with a dry run first
+
+- **“New selection” button in the specimen linking app**
+  (`R/shiny_app_individual_specimen_linking.R`) - goes back to Step 1
+  with Steps 2 to 6 cleared, to work on other plots without relaunching
+  the app. It asks for confirmation unless the changes have just been
+  applied. Each step now also clears itself when the step before it
+  changes, so querying other plots in Step 1 no longer leaves the
+  previous parse, matches, specimens and review in place.
+  [`mod_lookup_matcher_server()`](https://umr-amap.github.io/cafriplotsR/reference/mod_lookup_matcher_server.md)
+  gains an optional `reset` argument for this
+
+- **Herbarium references: several per cell, with suffixes**
+  (`R/mod_herbarium_parser.R`, `R/mod_specimen_retriever.R`) - a cell
+  such as `"Dauby 1; 2a"` gives one link per number, the collector
+  carried over to the numbers that follow it. Suffixes are kept and
+  matched against `specimens.suffix`; a specimen found with a different
+  suffix is reported as such
+
+- **The rows of one tree recorded in several inventories can be linked**
+  (`R/same_tree_identity.R`, `R/updates_tables_functions.R`) - a
+  phenological observatory records canopy trees that also stand in a
+  permanent plot, each inventory in its own row of `data_individuals`,
+  and nothing said they were the same tree: a trait or a specimen
+  recorded on one row was invisible from the other, and their
+  identifications drifted apart. Until now this was noted, for some
+  trees only, in the trait `tag_permanent_plot`, a bare tag that did not
+  say which plot
+
+  - `data_individuals.id_n_reference`, on the observatory row, names the
+    permanent-plot row, which stands for the tree. Not unique: a tree in
+    three inventories gives two rows pointing at the third. Migration
+    `inst/migrations/id_n_reference.R`, `dry_run = TRUE` by default,
+    **applied 2026-12-02**
+  - A trigger refuses chains in both directions (the row named must not
+    point elsewhere; a row that others name cannot be given a
+    reference), whatever writes the column. It runs as the table owner,
+    so that row-level security cannot hide a row from it.
+    `check_id_n_reference_migration()` reports the schema and any chain;
+    `test_id_n_reference_trigger()` exercises the trigger in a
+    transaction it rolls back
+  - `update_records(table_type = "individuals")` accepts
+    `id_n_reference`, gated on
+    [`.has_id_n_reference()`](https://umr-amap.github.io/cafriplotsR/reference/dot-has_id_n_reference.md);
+    it is not offered to the import wizard
+  - 151 links recorded on 2026-12-03 for the Bouamir and Mbalmayo
+    observatories, found by crown position rather than by tag and
+    reviewed by hand
+  - **Identification is resolved over the tree**
+    ([`merge_individuals_taxa()`](https://umr-amap.github.io/cafriplotsR/reference/merge_individuals_taxa.md),
+    hence
+    [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+    and
+    [`query_individual_features()`](https://umr-amap.github.io/cafriplotsR/reference/query_individual_features.md);
+    [`.upd_identification()`](https://umr-amap.github.io/cafriplotsR/reference/dot-upd_identification.md)
+    in
+    [`launch_data_update_app()`](https://umr-amap.github.io/cafriplotsR/reference/launch_data_update_app.md)):
+    the specimens linked to any row of the tree are ranked together by
+    the existing rule (link priority, then most recent determination),
+    so a specimen collected on the observatory row governs the plot row
+    too. Without a specimen, the most precise `idtax_n` among the rows
+    applies to all of them
+    ([`.taxon_precision()`](https://umr-amap.github.io/cafriplotsR/reference/dot-taxon_precision.md):
+    family \< genus \< species), the reference’s on a tie: an
+    observatory row identified to *Morinda* now names a plot row left
+    unidentified. Each row’s stored `idtax_n` is unchanged. Extractions
+    gain `id_n_group`, the `id_n` of the tree’s reference. Without the
+    column, or without the taxa database for the ranking, behaviour is
+    as before
+  - The update app says when an individual’s name comes from another row
+    of its tree, and on which one
+  - New `link_same_tree(from_plot, to_plot)`: links the rows of two
+    plots that record the same trees, matched on `tag_label` (or
+    explicit tag pairs), after whichever import comes second. One-to-one
+    matches only; unmatched, ambiguous and conflicting rows are returned
+    for review. `dry_run = TRUE` by default
+  - New
+    [`check_same_tree_links()`](https://umr-amap.github.io/cafriplotsR/reference/check_same_tree_links.md):
+    lists the trees to review - specimens at the highest priority that
+    disagree, rows identified differently, the same feature measured on
+    the same date with different values, two rows of a tree in one plot,
+    chains, references the account cannot see. Changes nothing
+  - [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+    warns when it returns several rows of one tree from plots the plot
+    hierarchy does not link, so that they are not summed; `id_n_group`
+    names the tree of each row
+  - [`safe_delete_individuals()`](https://umr-amap.github.io/cafriplotsR/reference/safe_delete_individuals.md)
+    and
+    [`safe_delete_plot()`](https://umr-amap.github.io/cafriplotsR/reference/safe_delete_plot.md)
+    refuse to delete the reference of a tree while other rows point at
+    it, as they do for `stem_grouping` and `id_n_previous`; with
+    `linked_individuals = "detach"` every row of the tree is cut loose,
+    none promoted to reference
+  - **Measurements are shared over the tree**
+    ([`query_individual_features()`](https://umr-amap.github.io/cafriplotsR/reference/query_individual_features.md),
+    [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md),
+    [`get_individual_aggregated_features()`](https://umr-amap.github.io/cafriplotsR/reference/get_individual_aggregated_features.md)):
+    new argument `include_same_tree`, `TRUE` by default. In the wide
+    format only measurements recorded without a census are shared (leaf
+    traits, wood density…); in the long format every measurement is,
+    each keeping its own plot, census and date, with `id_n_source`
+    naming the row it was recorded on (`NA` for the individual’s own).
+    The census pairs format, and the internal computations (stem status,
+    observation standardisation, height-diameter table), read an
+    individual’s own measurements only. Design:
+    `inst/docs/design_note_same_tree_identity.md`
+
+- **A small tree recruited in the 1 ha plot keeps its history, and is no
+  longer counted as dead** (`R/stem_graduation.R`,
+  `R/census_import_transaction.R`, `R/stem_status_functions.R`,
+  `R/growth_census_functions.R`, `R/census_split.R`,
+  `R/functions_manip_db.R`) - a stem passing 10 cm gets a new tag and a
+  new row in the 1 ha plot; nothing linked the two rows, and the
+  small-tree row read as dead
+
+  - `data_individuals.id_n_previous`, on the new row, names the old one.
+    Migration `inst/migrations/id_n_previous.R`, `dry_run = TRUE` by
+    default, **applied 2026-12-01**
+  - New census import column `previous_smalltree_tag`, the tag the
+    recruit had in the plot nested in this one. An unresolved, repeated
+    or already used tag is an error; another quadrat, another taxon or a
+    tree recorded as dead are warnings
+  - Multi-stem groups follow: the main stem is the one in the 1 ha plot.
+    Rows changed in the nested plot are archived first, and a row the
+    account may not change rolls the whole import back
+  - New status `"graduated"`, derived by
+    [`compute_stem_vital_status()`](https://umr-amap.github.io/cafriplotsR/reference/compute_stem_vital_status.md)
+    and never entered by hand. A census that ended before the
+    recruitment becomes `"alive"`: the stem was only missed there
+  - [`compute_mortality()`](https://umr-amap.github.io/cafriplotsR/reference/compute_mortality.md)
+    counts these stems as survivors and adds `N_graduated`;
+    [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+    leaves them out of the first or last census, as it does dead stems;
+    [`split_census_table()`](https://umr-amap.github.io/cafriplotsR/reference/split_census_table.md)
+    no longer expects them
+  - [`check_nested_stem_links()`](https://umr-amap.github.io/cafriplotsR/reference/check_nested_stem_links.md)
+    reports broken links: groups that dangle, chain or name an unrelated
+    plot, and previous rows not in a nested plot
+  - The census import also reads `main_stem_parent_tag`, for small stems
+    found at a recensus
+
+- **Small stems can be linked to a tree of the plot theirs is nested
+  in** (`R/main_stem_parent_link.R`,
+  `R/import_individuals_validation.R`,
+  `R/import_individuals_with_transactions.R`,
+  `R/import_column_mapping.R`) - a small-tree plot (2 \<= D \< 10 cm)
+  holds secondary stems of trees whose main stem is tagged in the 1 ha
+  plot. `multi_tiges_id` could not say so: it names a tag of the stem’s
+  own plot, and both plots number their tags from 1
+
+  - New import column `main_stem_parent_tag`, always read as a tag of
+    the **parent** plot. It is not a database column: the import
+    resolves it to `stem_grouping`. Offered by
+    [`launch_import_wizard()`](https://umr-amap.github.io/cafriplotsR/reference/launch_import_wizard.md)
+    where the plot hierarchy exists, and by the individuals template
+  - Every stem of a multi-stem group points at the 1 ha stem, not at the
+    leader of its small-tree group; a tag naming a secondary stem of the
+    1 ha plot leads to its main stem. `stem_grouping` never chains
+  - Validation refuses a tag that is absent, used twice, or in a parent
+    plot the account cannot read, and groups naming different trees.
+    Another quadrat, another accepted taxon, a main stem below 10 cm or
+    recorded dead are warnings to review
+  - [`process_openforis_small_trees()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_small_trees.md)
+    fills it from comments reading `Tige principale N` and nothing else,
+    and lists the comments that mention a main stem without a readable
+    tag
+  - Design: `inst/docs/design_note_nested_inventories.md`
+
+- **Select or deselect every backbone-suggested synonymy at once**
+  (`R/mod_taxa_add.R`) - in
+  [`launch_taxo_backbone_app()`](https://umr-amap.github.io/cafriplotsR/reference/launch_taxo_backbone_app.md),
+  step 5 of adding a taxon now has *Select all* / *Deselect all* links
+  above the “Synonymies suggested by the backbones” checkboxes, so a
+  long list of candidates (e.g. the *Monechma* names sunk into
+  *Justicia*) no longer has to be ticked one by one
+
+- **Recruits are identified by the tag written in the field, so `22.10`
+  is no longer `22.1`** - field teams tag a recruit off its nearest stem
+  (`22.1` … `22.9`, `22.10`, `22.11`), either per parent stem or with a
+  plot-wide counter. As numbers `22.10 = 22.1`, so the tenth recruit was
+  either merged with the first or dropped as its duplicate: in
+  `alpicam001` `22.10` and `22.20` never reached the database, and in
+  `dengdeng001` recruits \#10 and \#20 sit under `.1`/`.2` tags. The new
+  `data_individuals.tag_label` column (see Infrastructure) carries the
+  label; `tag` keeps the numeric value for sorting
+
+  - [`launch_feature_wizard()`](https://umr-amap.github.io/cafriplotsR/reference/launch_feature_wizard.md):
+    the census split, recruit insert, measurement and multi-stem steps
+    match on `plot + tag_label`, falling back to `tag` for legacy rows.
+    The multi-stem “change group tag” field is now text, so a recruit
+    such as `22.10` can be a parent
+  - [`launch_import_wizard()`](https://umr-amap.github.io/cafriplotsR/reference/launch_import_wizard.md):
+    text tags are kept as labels through validation and written to
+    `tag_label`; multi-stem parents and the feature linkage are resolved
+    on the label
+  - [`process_openforis_census()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_census.md),
+    [`process_openforis_new_plot()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_new_plot.md),
+    [`process_openforis_small_trees()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_small_trees.md):
+    the tag columns (`arbre`, `label_recrut`, `tag`) are always read as
+    text, whatever readxl would guess. Small-tree quadrats are still
+    assigned on the tag’s numeric value
+  - CSV uploads keep a column as text when converting it to numbers
+    would merge two different values
+    ([`.type_convert_keep_labels()`](https://umr-amap.github.io/cafriplotsR/reference/dot-type_convert_keep_labels.md))
+  - **A cell stored as a number in Excel has already lost its zero** -
+    formatting a column as Text only changes cells typed afterwards. So
+    the series that skip `.10` are reported:
+    `split_census_table()$lost_tag_zeros` (shown in the census step and
+    exported as `09_lost_tag_zeros`), and `lost_tag_zeros` in the output
+    of the three OpenForis processors. Each row names the plot, the
+    missing suffix and the one-digit tags it may have been read as now
+    shows whether pasted names were loaded\*\* (`R/mod_data_input.R`) -
+    user feedback: names were pasted and the button left unclicked,
+    since nothing on screen changed either way
+  - Grey while the text box is empty, pulsing orange once names are
+    typed or pasted but not loaded, green with the count (“42 names
+    loaded”) once loaded. Editing the list afterwards turns it orange
+    again
+  - The data summary box now ends with a pointer to the next step: check
+    the selected column, then click “Start Matching” in the Auto Match
+    tab. Shown for file uploads too
 
 - **[`launch_specimen_import_wizard()`](https://umr-amap.github.io/cafriplotsR/reference/launch_specimen_import_wizard.md)
   no longer imports specimens that are already in the database**
@@ -1863,6 +2306,290 @@
 
 #### Bug Fixes
 
+- **Review decisions in the taxonomic matching app land in the matched
+  column and survive a new run** (`R/mod_name_review.R`) - a decision
+  was written to the first text column that contained the name, which
+  could be a notes column rather than the one matched. And after the
+  matching was run again (another threshold, say), earlier decisions
+  still counted as reviewed but were dropped from the exported table.
+  Decisions are now applied to the matched column by
+  [`.apply_review_decisions()`](https://umr-amap.github.io/cafriplotsR/reference/dot-apply_review_decisions.md),
+  and re-applied to a new run’s results for the names it still leaves
+  unmatched
+
+- **Switching language no longer resets the column selection of the
+  taxonomic matching app** (`R/mod_column_select.R`) - the controls are
+  re-rendered in the new language, and came back on their defaults: the
+  first text column, single-column mode, authors off
+
+- **Archive rows written by `backup_direct_records()` are dated from the
+  change** (`R/updates_tables_functions.R`) - `data_modif_y`,
+  `data_modif_m` and `data_modif_d` were copied from the record, and so
+  dated its previous state. They are now the day of the change, as
+  [`.archive_individuals()`](https://umr-amap.github.io/cafriplotsR/reference/dot-archive_individuals.md)
+  and
+  [`.apply_taxon_revisions()`](https://umr-amap.github.io/cafriplotsR/reference/dot-apply_taxon_revisions.md)
+  already did
+
+- **The specimen linking app no longer loses links or miscounts them**
+  (`R/mod_herbarium_parser.R`, `R/specimen_linking_functions.R`,
+  `R/mod_link_executor.R`) - a tree with both `herbarium_nbe_type` and
+  `herbarium_nbe_char` filled kept only one of its links; links already
+  in the database were proposed again and failed as “Duplicate
+  type_individual link”; and Step 6 reported links skipped as existing
+  as if they had been created.
+  [`.add_link_specimens()`](https://umr-amap.github.io/cafriplotsR/reference/dot-add_link_specimens.md)
+  now returns `n_added`, `n_existing` and `validation_errors` as
+  attributes
+
+- **[`update_records()`](https://umr-amap.github.io/cafriplotsR/reference/update_records.md)
+  writes all the changed columns of a record in a single UPDATE**
+  (`R/updates_tables_functions.R`), with both the `single` and `batch`
+  methods. Columns that must move together, such as `id_parent_plot` and
+  `parent_relation` (`chk_plot_parent_relation_paired`), were refused
+  when written one statement per column: attaching plots to a parent
+  stopped at the first column. The batch path carries, for each column,
+  a flag saying the record has a new value for it, so a record changing
+  one column keeps its other values
+
+- **[`add_plot_features()`](https://umr-amap.github.io/cafriplotsR/reference/add_plot_features.md)
+  no longer fails on plots that have a citation**
+  (`R/add_plot_features_user_friendly.R`) - the validation step checks
+  that the plots exist with
+  [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+  and called [`nrow()`](https://rdrr.io/r/base/nrow.html) on the result.
+  [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+  returns a data frame only when it has a single component: for a plot
+  with `id_citation` set it adds `plot_sources` and returns a list, and
+  it returns `NA` when nothing matches.
+  [`nrow()`](https://rdrr.io/r/base/nrow.html) of either is `NULL`, so
+  the check stopped with `missing value where TRUE/FALSE needed` before
+  anything was written. The plot table is now taken from the list
+  (`extract`, `metadata` or `meta_data`) when there is one, and a result
+  with none counts as “no plots found”
+
+- **Importing plots no longer records their census twice**
+  (`R/plot_census_records.R`, `R/import_with_transactions.R`,
+  `R/mod_census_information.R`, `R/mod_feat_step5_validation.R`,
+  `R/functions_manip_db.R`) - a `census` column in the plot metadata
+  stored an undated census, and the census step that follows added a
+  second one
+
+  - The census takes the date of its own plot; the census step gave the
+    date of one plot to all of them
+  - The census step completes an existing census, adds all the people of
+    each role (it kept the first only), and writes everything or nothing
+  - The feature wizard refuses a census number that already exists or is
+    repeated in the file, and warns of a census without a year; people
+    go to the right census when a file holds several per plot
+  - [`query_plots()`](https://umr-amap.github.io/cafriplotsR/reference/query_plots.md)
+    counts a duplicated census once, uses its dated record and names the
+    plots concerned
+
+- **[`safe_delete_individuals()`](https://umr-amap.github.io/cafriplotsR/reference/safe_delete_individuals.md)
+  failed on individuals without measurements**
+  (`R/safe_delete_individuals.R`) - the count of measurement features
+  was only set when measurements existed, and was read either way
+
+- **`query_plots(traits_to_genera = TRUE)`: `taxa_sd_wood_density` keeps
+  the observed SD of the taxon** (`R/functions_manip_db.R`) - the
+  BIOMASS `sd_10` default (species 0.0708, genus 0.0941, family 0.1234)
+  overwrote the SD computed from the database for every species- and
+  genus-level stem, whatever the number of measures: *Xylopia
+  aethiopica*, 14 values and an observed SD of about 0.10, got 0.0708
+  like a species measured once. The observed SD is now kept when it is
+  based on at least 10 values (the threshold `sd_10` is itself defined
+  on) and was computed at the same taxonomic level as the mean;
+  otherwise the BIOMASS default for that level is used.
+  `source_taxa_sd_wood_density` now records which (`observed_species`,
+  `observed_genus`, `biomass_default_species`, …).
+  `taxa_sd_wood_density_plot_level` no longer leaks into the output (a
+  missing `-` in a
+  [`select()`](https://dplyr.tidyverse.org/reference/select.html))
+
+- **Feature wizard, individual measurements: a column set as
+  features_field is no longer lost before the import**
+  (`R/mod_feat_step3_measurements.R`, `R/mod_feat_step6_import.R`,
+  `R/shiny_app_feature_wizard.R`) - a long-format import with
+  `height_of_stem_diameter` set to “Use as features_field” wrote 3,670
+  diameters without their point of measurement, and said nothing. Step 3
+  could lose the choice in two ways
+
+  - The mapping block is redrawn whenever a key column, the format or
+    the feature list changes (creating a feature from the wizard does
+    it), and it was redrawn with its defaults: every additional column
+    back to metadata, every feature dropdown back to its auto-match. The
+    roles (`meta_role_*`, `col_role_*`) and feature dropdowns
+    (`trait_map_*`) now keep what the user chose, through
+    [`.kept_choice()`](https://umr-amap.github.io/cafriplotsR/reference/dot-kept_choice.md)
+  - The prepared data is a snapshot taken on “Apply Mapping & Preview”.
+    A role changed afterwards reached the screen but not the import. Any
+    mapping change after Apply now withdraws the prepared data, with a
+    notice to apply again, and the wizard drops its copy too
+  - Step 6 now checks the feature columns against `traitlist` before
+    writing
+    ([`.check_feature_columns()`](https://umr-amap.github.io/cafriplotsR/reference/dot-check_feature_columns.md)):
+    the dry run, and the import message, name a features_field column
+    that will be skipped because its feature does not exist, and a
+    column named exactly like a feature that was left out of
+    features_field
+  - “Keep as metadata” is now “Ignore this column”, which is what it
+    did: those columns are not imported. A column named like a database
+    feature is flagged as such
+
+- **Taxonomic matching app: the Review tab’s similarity slider is in
+  percent, like the Auto Match field** (`R/mod_fuzzy_suggestions.R`) -
+  the Auto Match threshold was entered as a percentage (60 %) while the
+  Review slider seeding from it ran from 0.3 to 1.0, so the same
+  threshold showed up as two different numbers. The slider now runs
+  30-100 % and is divided by 100 before it reaches the matcher. A **?**
+  beside it explains what it is for: it only changes the suggestions
+  listed for the name under review and does not re-run the automatic
+  matching, and lowering it is how you bring up a badly misspelled name
+
+- **Taxonomic matching app: the Review tab’s “Number of suggestions” box
+  is gone** (`R/mod_fuzzy_suggestions.R`,
+  `R/launch_taxonomic_match_app.R`, `vignettes/taxonomic-app.Rmd`,
+  `vignettes/taxonomic-app-fr.Rmd`) - it only cut the list after the
+  similarity slider had filtered it, and the matcher stops at its first
+  successful tier (exact, then same-genus, then fuzzy), so most names
+  get one to five candidates and the box (5-30, default 10) changed
+  nothing. It mattered only for a misspelling in a large genus or at a
+  low threshold, where the slider does the same job. The slider now
+  alone decides which suggestions are listed; a long list stops at the
+  best `max_suggestions` (default raised from 10 to 20, at most 50
+  fetched), with a note such as “Showing the 20 best of 50 suggestions”
+  when it does
+
+- **Taxonomic matching app: picking a synonym during review now says
+  which name will be kept** (`R/mod_name_review.R`) - the confirmation
+  read “Matched to: ”, which suggested the synonym itself would be
+  exported. It now also names the accepted name written to
+  `corrected_name`
+
+- **Feature Wizard multi-stem update failed with
+  `No updatable columns found in data`**
+  (`R/updates_tables_functions.R`) - the update writes `stem_grouping`
+  through `update_records(table_type = "individuals")`, which accepted
+  only the Import Wizard’s column list, where `stem_grouping` never was.
+  The dry run bypasses
+  [`update_records()`](https://umr-amap.github.io/cafriplotsR/reference/update_records.md),
+  so only the live update failed. `get_column_routing()` now routes
+  `stem_grouping` as an update-only column (`update_columns`):
+  [`update_records()`](https://umr-amap.github.io/cafriplotsR/reference/update_records.md)
+  writes it, the Import Wizard still does not offer it
+
+- **Recruits’ measurements were imported twice from a
+  [`process_openforis_census()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_census.md)
+  output** (`R/openforis_processing.R`) - `recruits` carried each
+  recruit’s diameter, POM height, positions, observations, light, stem
+  status and multi-stem flags, which `measurements` also holds.
+  Importing `recruits` through the Import Wizard stored them with no
+  census link, and the Feature Wizard stored them again from
+  `measurements`. `recruits` now holds identity only (plot, tag,
+  taxonomy, quadrat, specimens); measurements come from `measurements`
+  and multi-stem groupings from `multi_stems`. `all_stems` keeps its
+  wide traits for the full census import
+
+- **Feature Wizard validation reported recruits such as `60.10` as not
+  found** (`R/mod_feat_step5_validation.R`) - the validation step
+  matched on the numeric `tag`, where `60.10` is `60.1`, and never read
+  `tag_label`. The import step already matched on labels, so only the
+  checks were wrong: the “not found” error, the existing-measurement
+  check (which missed duplicates on these recruits, or pointed at their
+  `.1` neighbour), the “lower than previous census” check and the
+  multi-stem tag warning. All four now compare labels via
+  [`.match_tag_to_individual()`](https://umr-amap.github.io/cafriplotsR/reference/dot-match_tag_to_individual.md)
+  /
+  [`.individual_tag_key()`](https://umr-amap.github.io/cafriplotsR/reference/dot-individual_tag_key.md)
+
+- **Feature Wizard multi-stem tables jumped back to page 1 after every
+  update** (`R/mod_feat_step3_multi_stems.R`, `R/utils.R`) - each edit
+  redrew the table from scratch. The new
+  [`.dt_keep_page_options()`](https://umr-amap.github.io/cafriplotsR/reference/dot-dt_keep_page_options.md)
+  reopens it on the same page, page length and search; the individuals
+  table still starts afresh when the plot changes
+
+- **Large imports failed with
+  `lost synchronization with server: got message type "t"`**
+  (`R/db_append.R`) -
+  [`.db_append_table()`](https://umr-amap.github.io/cafriplotsR/reference/dot-db_append_table.md)
+  sized chunks against PostgreSQL’s 65535-parameter limit, but libpq
+  drops the connection once a statement’s ParameterDescription passes
+  30000 bytes (~7500 parameters), rolling back the whole import. Seen
+  when the import wizard inserted 2820 feature records (19740
+  parameters) in one INSERT. Chunks now bind at most 7000 parameters
+
+- **Import wizard mapped `stem_diameter` to `multi_tiges_id`**
+  (`R/import_column_mapping.R`) - the `multi_tiges_id` synonym `stem`
+  matched inside every stem trait name, and the 1.5 direct-column
+  multiplier let it beat the trait named exactly like the file column.
+  `height_of_stem_diameter` then lost the deduplication and was left
+  unmapped.
+  [`.score_candidates()`](https://umr-amap.github.io/cafriplotsR/reference/dot-score_candidates.md)
+  now ranks exact name matches first and searches direct and trait
+  synonyms together, so the longest synonym wins;
+  [`.find_synonym_match()`](https://umr-amap.github.io/cafriplotsR/reference/dot-find_synonym_match.md)
+  also finds a target’s own name inside a longer column
+  (`stem_diameter_cm`)
+
+- **A `light` column was not proposed for the `light_observations`
+  trait** (`R/import_individuals_column_mapping.R`) - too far apart for
+  the fuzzy match and no synonym. Added `light`, `light_exposure`,
+  `crown_illumination`, `dawkins`, `lumiere`, `eclairement` and variants
+
+- **Importing new individuals warned
+  `Trait 'tag_label' not found in traits_list()`**
+  (`R/import_individuals_with_transactions.R`) -
+  [`.prepare_features_data()`](https://umr-amap.github.io/cafriplotsR/reference/dot-prepare_features_data.md)
+  joined every column returned by the individuals INSERT onto the
+  features, so `tag_label` was read as a trait column. Only
+  `id_individuals` is joined now
+
+- **[`process_openforis_census()`](https://umr-amap.github.io/cafriplotsR/reference/process_openforis_census.md)
+  flagged consecutive decimal stems as `tag_gap`**
+  (`R/openforis_processing.R`, `R/census_split.R`) - the multi-stem
+  check expected each stem to be the leader’s tag plus 1, so `13.2` →
+  `13.3` was a gap (it expected `14.2`), and so was every decimal group.
+  [`.tags_consecutive()`](https://umr-amap.github.io/cafriplotsR/reference/dot-tags_consecutive.md)
+  now compares each stem with the one before it, by the label’s shape:
+  `72` → `73`, `13.2` → `13.3`, `120.9` → `120.10`, `373` → `373.1`.
+  Only the stem right after a break is flagged, not every stem after it
+
+- **Tags from number cells read as text showed float noise**
+  (`R/census_split.R`) - a cell stored as a number in Excel and read as
+  text comes back at full binary precision (`8.1999999999999993` for
+  `8.2`).
+  [`.normalize_tag()`](https://umr-amap.github.io/cafriplotsR/reference/dot-normalize_tag.md)
+  re-rounds a decimal label longer than 15 significant digits; labels
+  typed as text, such as `21.10`, are untouched
+
+- **Recruits `x.10` and `x.1` were reported as `duplicated_stems`** by
+  the OpenForis processors - the tag was converted with
+  [`as.numeric()`](https://rdrr.io/r/base/numeric.html) before the
+  duplicate check
+
+- **Measurements and multi-stems could be attached to the wrong stem**
+  (`R/mod_feat_step6_import.R`) - in the feature wizard, the measurement
+  and multi-stem imports compared `as.character(tag)` and took the first
+  match, so a recruit `22.10` received the measurements of `22.1`. Both
+  now resolve through
+  [`.match_tag_to_individual()`](https://umr-amap.github.io/cafriplotsR/reference/dot-match_tag_to_individual.md)
+
+- **The import wizard never warned about tags already in the database**
+  (`R/import_individuals_validation.R`) -
+  [`.validate_tag_conflicts_database()`](https://umr-amap.github.io/cafriplotsR/reference/dot-validate_tag_conflicts_database.md)
+  queried `plot_name` on `data_individuals`, a column it does not have,
+  and the error was swallowed, so the check always passed. It now joins
+  through `data_liste_plots` and compares labels
+
+- **Import wizard inserts could write a numeric `NA` as the string
+  `'NA'`** (`R/import_individuals_with_transactions.R`) - the `INSERT`
+  was built with [`apply()`](https://rdrr.io/r/base/apply.html) over
+  rows, which turns the frame into a character matrix. It now uses
+  [`.sql_values_rows()`](https://umr-amap.github.io/cafriplotsR/reference/dot-sql_values_rows.md),
+  which also formats numbers to 15 significant digits rather than 7
+
 - **Adding a new method in the Import Wizard always failed**
   (`R/mod_lookup_matcher.R`) - the “Create New Entry” option of the
   method lookup built its `INSERT INTO methodslist` by wrapping values
@@ -3292,6 +4019,20 @@
 
 #### Infrastructure
 
+- **`RSQLite` moves from Suggests to Imports** - project files of the
+  taxonomic matching app are SQLite databases. The hosted app’s image
+  installs Imports only, so it picks `RSQLite` up at its next build
+
+- **`data_individuals.tag_label`** (`inst/migrations/tag_label.R`,
+  applied 2026-10-13) - a text column holding the tag as written in the
+  field, on `data_individuals` and `followup_updates_individuals`,
+  backfilled from `tag::text`. Two `CHECK`s keep it trimmed and, when it
+  reads as a number, equal to `tag`; a trigger fills or re-derives it
+  when code writes `tag` alone; an index on
+  `(id_table_liste_plots_n, tag_label)` serves the census match. Rows
+  whose zero was already lost cannot be recovered by the backfill and
+  are corrected by hand from the field sheets
+
 - **`inst/scripts/draw_database_structure.R` draws both databases from
   the live catalogue** - replaces `get_database_fk()` (see Breaking
   Changes). The old diagram covered ten hard-coded tables of the main
@@ -3578,6 +4319,41 @@
     network
 
 #### Documentation
+
+- **Taxonomic matching app: the export says which column holds the name
+  to use** (`R/mod_results_export.R`, `vignettes/taxonomic-app.Rmd`,
+  `vignettes/taxonomic-app-fr.Rmd`) - user feedback asked which of
+  `matched_name`, `accepted_name`, `corrected_name` and
+  `backbone_taxon_name` was the valid name. Nothing said so: the
+  descriptions sat in a collapsed panel in database order, and
+  `accepted_name` - empty for every non-synonym - looked like the
+  obvious candidate
+
+  - The Export tab opens with an always-visible “Which name should I
+    use?” box: *input name → `matched_name` → `corrected_name`*, with
+    `corrected_name` named as the valid name
+  - Column descriptions now list `corrected_name` first and say of
+    `accepted_name` and `backbone_taxon_name` that they are already
+    copied into it
+  - Export and Traits column groups renamed: *Standardized names*,
+    *Taxon identifiers*, *Match details* (were *Corrected names*, which
+    also held the uncorrected `matched_name`; *Matched IDs*, *Match
+    metadata*)
+  - Both vignettes gain a “Which name should I use?” section with a
+    worked synonym example (*Chlorophora excelsa* → *Milicia excelsa*),
+    checked against the backbone
+
+- **Taxonomic matching app: one word per concept in French**
+  (`inst/translations/translation.json`,
+  `vignettes/taxonomic-app-fr.Rmd`) - matching was *appariement* and
+  *correspondance*, fuzzy was *approximative*, *approchée* and *floue*,
+  the backbone was *référentiel* and *référence taxonomique*, so “la
+  correspondance” and “le nom apparié” read as two different things when
+  they were the same one. Now *appariement*, *approximatif*,
+  *référentiel* and *nom saisi* throughout the app’s strings and the
+  French vignette, which also now uses the French tab and button labels
+  the interface actually shows. The English vignette’s “Traits
+  Enrichment” tab is now “Enrich with Traits”, as in the app
 
 - **The census import says what happens to a stem missing from the
   file** (`R/mod_feat_step3_census_import.R`) - the panel read “Run
@@ -6125,8 +6901,8 @@
   - Prevents connection invalidation during multi-step import process
 - **Fixed invalid cli package parameter**
   - Removed unsupported `line = 2` parameter from
-    [`cli::cli_rule()`](https://cli.r-lib.org/reference/cli_rule.html)
-    calls in import success messages
+    [`cli::cli_rule()`](https://rdrr.io/pkg/cli/man/cli_rule.html) calls
+    in import success messages
   - Fixes error: “argument inutilisé (line = 2)”
 
 #### Code Refactoring

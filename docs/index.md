@@ -270,7 +270,7 @@ taxonomy)
 📖 **For detailed instructions on how to link specimens to
 individuals**, see the vignette: [Linking Herbarium Specimens to
 Inventory
-Individuals](https://umr-amap.github.io/cafriplotsR/vignettes/specimen_linking_workflow.Rmd)
+Individuals](https://umr-amap.github.io/cafriplotsR/articles/specimen_linking_workflow.html)
 
 ## Core Functions
 
@@ -345,12 +345,12 @@ verdict - to the maintainer.
 
 - **Function help**: Use `?function_name` for detailed documentation
 - **Changelog**: See
-  [NEWS.md](https://umr-amap.github.io/cafriplotsR/NEWS.md) for version
+  [NEWS.md](https://umr-amap.github.io/cafriplotsR/news/index.html) for version
   history and updates
 
 ## Recent Updates
 
-See [NEWS.md](https://umr-amap.github.io/cafriplotsR/NEWS.md) for the
+See [NEWS.md](https://umr-amap.github.io/cafriplotsR/news/index.html) for the
 latest changes, including: - Breaking changes and migration guides - New
 features and enhancements - Bug fixes and improvements
 

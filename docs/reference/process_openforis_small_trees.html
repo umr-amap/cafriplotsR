@@ -13,7 +13,7 @@ already established 1-ha plot — and returns clean tables ready for import."><m
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -353,9 +353,12 @@ normalised, resolves the parent plot more reliably than the tidied
     original_tax_name, idtax_n, tax_appendix, herbarium_nbe_char,
     herbarium_nbe_type, position_x, position_y, multi_stem,
     number_multi_stem, multi_tiges_id (tag of the main stem, NA for the main
-    stem itself). The two position columns are part of the form but the
-    small-tree protocol does not map stems, so in practice they arrive
-    empty. <code>herbarium_nbe_char</code> is repeated on every individual
+    stem itself), and, when a comment states it (<code>"Tige principale :
+    258"</code>), main_stem_parent_tag: the tag of the main stem in the
+    <strong>parent</strong> plot, for a stem of a tree tagged there. The two
+    position columns are part of the form but not filled in it: the positions
+    of small trees are estimated separately and imported from another source,
+    so here they arrive empty. <code>herbarium_nbe_char</code> is repeated on every individual
     identified as the species of a voucher, while <code>herbarium_nbe_type</code>
     names each specimen once, on the individual it was collected from.
     <code>idtax_n</code> is copied from the OpenForis <code>species_code</code>
@@ -398,7 +401,13 @@ normalised, resolves the parent plot more reliably than the tidied
 
   <dt>duplicated_stems</dt>
 <dd><p>Tibble of rows sharing a plot + tag pair, or
-    NULL. A <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning()</a></code> is also raised.</p></dd>
+    NULL. A <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning()</a></code> is also raised. Tags are compared as written,
+    so <code>22.10</code> and <code>22.1</code> are two stems.</p></dd>
+
+  <dt>lost_tag_zeros</dt>
+<dd><p>Tibble of tag series reaching <code>.11</code> with no
+    <code>.10</code> - a <code>.10</code> stored as a number in the workbook - see
+    <code><a href="dot-lost_tag_zeros.html">.lost_tag_zeros()</a></code>. Zero rows when clean.</p></dd>
 
   <dt>oversized_stems</dt>
 <dd><p>Tibble of stems at or above <code>dbh_max</code>, or

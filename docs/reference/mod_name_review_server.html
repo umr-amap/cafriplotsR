@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,10 +46,11 @@
 <span>  <span class="va">id</span>,</span>
 <span>  <span class="va">match_results</span>,</span>
 <span>  mode <span class="op">=</span> <span class="st">"interactive"</span>,</span>
-<span>  max_suggestions <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>  max_suggestions <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  min_similarity <span class="op">=</span> <span class="fu"><a href="dot-default_min_similarity.html">.default_min_similarity</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  <span class="va">i18n</span>,</span>
-<span>  backbone <span class="op">=</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/reactive.html" class="external-link">reactive</a></span><span class="op">(</span><span class="cn">NULL</span><span class="op">)</span></span>
+<span>  backbone <span class="op">=</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/reactive.html" class="external-link">reactive</a></span><span class="op">(</span><span class="cn">NULL</span><span class="op">)</span>,</span>
+<span>  restore <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -70,7 +71,7 @@
 
 
 <dt id="arg-max-suggestions">max_suggestions<a class="anchor" aria-label="anchor" href="#arg-max-suggestions"></a></dt>
-<dd><p>Integer, maximum suggestions per name</p></dd>
+<dd><p>Integer, most suggestions listed per name</p></dd>
 
 
 <dt id="arg-min-similarity">min_similarity<a class="anchor" aria-label="anchor" href="#arg-min-similarity"></a></dt>
@@ -86,6 +87,14 @@ The slider takes over once the user moves it.</p></dd>
 <dd><p>Reactive returning the cached backbone tibble (or NULL).
 When non-NULL, custom searches and selection lookups go through the
 cached backbone — required for offline mode.</p></dd>
+
+
+<dt id="arg-restore">restore<a class="anchor" aria-label="anchor" href="#arg-restore"></a></dt>
+<dd><p>Optional reactive returning decisions saved in a project:
+a list with `decisions` (named list, as in the returned `decisions`) and
+`params` (the `params` of the matching results they were made on, or
+`NULL`). They are applied once matching results with the same name
+column and the same names are available.</p></dd>
 
 </dl></div>
     <div class="section level2">

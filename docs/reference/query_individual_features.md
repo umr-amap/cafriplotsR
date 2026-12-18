@@ -16,7 +16,9 @@ query_individual_features(
   include_individuals = FALSE,
   census_strategy = c("last", "first", "mean"),
   con = NULL,
-  backbone = "internal"
+  backbone = "internal",
+  include_same_tree = TRUE,
+  share_census_measurements = NULL
 )
 ```
 
@@ -76,6 +78,26 @@ query_individual_features(
   backbone registered in the taxa database (see
   [`list_backbones()`](https://umr-amap.github.io/cafriplotsR/reference/list_backbones.md)),
   such as `"wcvp"`.
+
+- include_same_tree:
+
+  Logical. Also return the measurements recorded on the other rows of
+  the same tree - an observatory row and its permanent-plot row, linked
+  by `data_individuals.id_n_reference`. Default `TRUE`. A borrowed
+  measurement is attached to the requested individual and keeps its
+  plot, census and date; the column `id_n_source` gives the row it was
+  recorded on (`NA` for the individual's own). Ignored when
+  `id_trait_measures` is given, and on a database without the column.
+  Functions that compute from an individual's own series (stem status,
+  growth) pass `FALSE`.
+
+- share_census_measurements:
+
+  Logical. With `include_same_tree`, also share the measurements of
+  another row that are linked to a census. Default `NULL`: in long
+  format only. In wide format a census of another plot would mix with
+  the individual's own series, so only measurements recorded without a
+  census are shared.
 
 ## Value
 

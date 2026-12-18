@@ -26,5 +26,5 @@ the splitting logic stays testable without a connection.
 
 ## Value
 
-Data frame with \`plot_name\`, \`id_n\`, \`tag\`, \`idtax_n\`,
-\`stem_grouping\` and \`last_status\`.
+Data frame with \`plot_name\`, \`id_n\`, \`tag\`, \`tag_label\`,
+\`idtax_n\`, \`stem_grouping\` and \`last_status\`.

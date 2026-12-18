@@ -9,7 +9,7 @@ Includes validation to ensure foreign key references exist."><meta property="og:
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,7 +91,11 @@ Default TRUE.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Invisibly returns the data that was (or would be) added</p>
+    <p>Invisibly returns the data that was (or would be) added, with three
+  attributes describing the outcome: `n_existing` (links of the batch already
+  in the database, skipped), `n_added` (links actually written; 0 in a dry
+  run or when validation fails) and `validation_errors` (character vector,
+  empty when validation passed or was skipped).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

@@ -44,6 +44,11 @@ Number of stems whose stem_grouping was set.
 
 ## Details
 
+`main_stem_parent_tag`, when present, names a tag of the plot this one
+is nested in and takes precedence: the stem, and every stem of its
+multi-stem group, points at the main stem in the parent plot (see
+[`.resolve_main_stems`](https://umr-amap.github.io/cafriplotsR/reference/dot-resolve_main_stems.md)).
+
 Rows whose parent cannot be resolved are left ungrouped and reported;
 [`validate_individual_data`](https://umr-amap.github.io/cafriplotsR/reference/validate_individual_data.md)
 flags them as errors beforehand.

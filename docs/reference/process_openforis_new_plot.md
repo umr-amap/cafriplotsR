@@ -244,6 +244,14 @@ A list with components:
 
   Tibble of rows sharing a plot_name + tag pair, or NULL. A
   [`warning()`](https://rdrr.io/r/base/warning.html) is also raised.
+  Tags are compared as written, so `22.10` and `22.1` are two stems.
+
+- lost_tag_zeros:
+
+  Tibble of tag series reaching `.11` with no `.10` - a `.10` stored as
+  a number in the workbook - see
+  [`.lost_tag_zeros()`](https://umr-amap.github.io/cafriplotsR/reference/dot-lost_tag_zeros.md).
+  Zero rows when clean.
 
 - summary:
 

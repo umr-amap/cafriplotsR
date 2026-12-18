@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,7 +49,10 @@
 <span>  <span class="va">include_authors</span>,</span>
 <span>  <span class="va">i18n</span>,</span>
 <span>  name_backbone <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  is_offline <span class="op">=</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/reactive.html" class="external-link">reactive</a></span><span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  is_offline <span class="op">=</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/reactive.html" class="external-link">reactive</a></span><span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span>,</span>
+<span>  min_similarity <span class="op">=</span> <span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/reactive.html" class="external-link">reactive</a></span><span class="op">(</span><span class="fu"><a href="dot-default_min_similarity.html">.default_min_similarity</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  running <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  restore <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -81,6 +84,29 @@
 <dd><p>Reactive returning the code of the backbone whose
 names should appear in the output, or <code>"internal"</code> (the default) to
 keep the internal ones. See <code><a href="list_backbones.html">list_backbones()</a></code>.</p></dd>
+
+
+<dt id="arg-is-offline">is_offline<a class="anchor" aria-label="anchor" href="#arg-is-offline"></a></dt>
+<dd><p>Reactive logical, TRUE when working from the backbone
+cache without a database connection.</p></dd>
+
+
+<dt id="arg-min-similarity">min_similarity<a class="anchor" aria-label="anchor" href="#arg-min-similarity"></a></dt>
+<dd><p>Reactive returning the similarity threshold for fuzzy
+matching, as a proportion in 0-1.</p></dd>
+
+
+<dt id="arg-running">running<a class="anchor" aria-label="anchor" href="#arg-running"></a></dt>
+<dd><p>Optional <code><a href="https://rdrr.io/pkg/shiny/man/reactiveVal.html" class="external-link">shiny::reactiveVal()</a></code>, set to TRUE while a run
+is in progress and FALSE otherwise, so the app can hold navigation still
+during a run.</p></dd>
+
+
+<dt id="arg-restore">restore<a class="anchor" aria-label="anchor" href="#arg-restore"></a></dt>
+<dd><p>Optional reactive returning results saved in a project:
+a list whose `results` element is `NULL` or a list with `data`, `stats`
+and `params` (as returned by this module). They replace the module's
+results once its data and name column match those the run used.</p></dd>
 
 </dl></div>
     <div class="section level2">

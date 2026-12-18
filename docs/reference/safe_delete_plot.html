@@ -43,7 +43,7 @@ correct order to respect foreign key constraints:
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,7 +107,8 @@ correct order to respect foreign key constraints:
 <span>  child_plots <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="st">"detach"</span>, <span class="st">"delete"</span><span class="op">)</span>,</span>
 <span>  plot_batch_size <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  row_batch_size <span class="op">=</span> <span class="fl">2000L</span>,</span>
-<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  linked_individuals <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="st">"detach"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -169,6 +170,15 @@ each plot batch. Default 2000.</p></dd>
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
 <dd><p>Logical. Show detailed progress? Default TRUE.</p></dd>
 
+
+<dt id="arg-linked-individuals">linked_individuals<a class="anchor" aria-label="anchor" href="#arg-linked-individuals"></a></dt>
+<dd><p>Character. What to do about individuals of other
+plots whose <code>stem_grouping</code>, <code>id_n_previous</code> or
+<code>id_n_reference</code> names a deleted one: <code>"stop"</code> (default,
+refuse; a dry run only reports them) or
+<code>"detach"</code> (keep them, clear the link). Ignored when
+<code>delete_individuals = FALSE</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -206,6 +216,20 @@ decides what happens instead:</p>
 parent link is cleared before the plots are removed, in every mode.</p>
 <p>This section is a no-op on a database where the hierarchy migration has not
 been applied.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="individuals-pointing-at-the-deleted-ones">Individuals pointing at the deleted ones<a class="anchor" aria-label="anchor" href="#individuals-pointing-at-the-deleted-ones"></a></h2>
+
+
+<p>A stem of a plot that is kept can name a deleted individual: a small tree can
+be a secondary stem (<code>stem_grouping</code>) of a tree of the 1 ha plot its own
+plot is nested in, or have been that tree before it was re-tagged
+(<code>id_n_previous</code>, where the column exists). An individual of an
+observatory can name the permanent-plot row of the same tree
+(<code>id_n_reference</code>, where the column exists). <code>linked_individuals</code>
+decides what happens, as in <code><a href="safe_delete_individuals.html">safe_delete_individuals</a></code>. It is
+independent of <code>child_plots</code>, which only governs the link between the
+plots: detaching a child plot does not detach its stems.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

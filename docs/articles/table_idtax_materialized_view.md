@@ -427,5 +427,3 @@ update
   <https://www.postgresql.org/docs/current/rules-materializedviews.html>
 - Migration plan: `inst/docs/PLAN_MATERIALIZED_VIEW_MIGRATION.md`
 - Quick reference: `inst/docs/QUICK_REFERENCE_table_idtax.md`
-- Full SQL script:
-  `inst/sql/migration_table_idtax_to_materialized_view.sql`

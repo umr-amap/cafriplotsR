@@ -9,7 +9,7 @@ with options to include associated traits and metadata, and to generate interact
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,6 +76,7 @@ with options to include associated traits and metadata, and to generate interact
 <span>  exact_match <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  census_strategy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"last"</span>, <span class="st">"first"</span>, <span class="st">"mean"</span><span class="op">)</span>,</span>
 <span>  individual_features_format <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"wide"</span>, <span class="st">"long"</span>, <span class="st">"census_pairs"</span><span class="op">)</span>,</span>
+<span>  include_same_tree <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  output_style <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  backbone <span class="op">=</span> <span class="st">"internal"</span>,</span>
 <span>  con <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -263,6 +264,20 @@ census pairs of its plot, receiving `NA` at any census where it has no measureme
 `date_census0`, `date_census1`, `time` (days between the two censuses).
 All available censuses are used regardless of `show_multiple_census`.
 Incompatible with `concatenate_stem = TRUE`.</p></dd>
+
+
+<dt id="arg-include-same-tree">include_same_tree<a class="anchor" aria-label="anchor" href="#arg-include-same-tree"></a></dt>
+<dd><p>Logical. Give each individual the measurements
+recorded on the other rows of the same tree - an observatory row and its
+permanent-plot row, linked by `data_individuals.id_n_reference`. Default
+`TRUE`. In the wide format (the default) only measurements recorded
+without a census are shared (leaf traits, wood density...): a census of
+another plot never enters this plot's series. In the long format every
+measurement is shared, with its own plot, census and date, and the column
+`id_n_source` names the row it was recorded on (`NA` for the individual's
+own). The census pairs format shares nothing. Identification is resolved
+over the tree whatever this argument. See
+`inst/docs/design_note_same_tree_identity.md`.</p></dd>
 
 
 <dt id="arg-output-style">output_style<a class="anchor" aria-label="anchor" href="#arg-output-style"></a></dt>

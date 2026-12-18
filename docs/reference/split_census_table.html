@@ -23,7 +23,7 @@ rejected review row costs one look.'><meta property="og:image" content="https://
 
     <a class="navbar-brand me-2" href="../index.html">CafriplotsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.952</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.9.96</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,7 +78,7 @@ rejected review row costs one look.</p>
 <span>  idtax_col <span class="op">=</span> <span class="st">"idtax_n"</span>,</span>
 <span>  typo_max_dist <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  recruit_tags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sequential"</span>, <span class="st">"decimal"</span><span class="op">)</span>,</span>
-<span>  exclude_status <span class="op">=</span> <span class="st">"dead"</span></span>
+<span>  exclude_status <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dead"</span>, <span class="st">"graduated"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'census_split'</span></span>
@@ -154,7 +154,8 @@ already in use and the real typos are lost in the noise. Pass
 
 <dt id="arg-exclude-status">exclude_status<a class="anchor" aria-label="anchor" href="#arg-exclude-status"></a></dt>
 <dd><p>Vital statuses to leave out of the missing-stem
-report; stems already recorded dead are not expected to reappear.</p></dd>
+report; stems already recorded dead, or recruited in the plot theirs is
+nested in, are not expected to reappear.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -201,6 +202,12 @@ report; stems already recorded dead are not expected to reappear.</p></dd>
       measures it, plus `n_stems` and `in_census` — a data-quality report on
       the recorded data itself, one row per stem so it joins back on
       `id_n`.</p></dd>
+
+    <dt>`lost_tag_zeros`</dt>
+<dd><p>plots whose recruit suffixes reach `.11` (or
+      `.21`, ...) with no `.10` (or `.20`) in the file or the database —
+      see [.lost_tag_zeros()]. A warning: the split cannot tell which `.1`
+      was a `.10`.</p></dd>
 
     <dt>`out_of_scope`</dt>
 <dd><p>rows for plots outside `plot_names`.</p></dd>
