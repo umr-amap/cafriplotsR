@@ -108,9 +108,24 @@ text_formation.md
 basal_area_completeness_*.png
 libs/
 
-# Presentations kept locally only (never distributed with the package)
+# Presentations and Word documents kept locally only (never pushed, never
+# distributed with the package)
 *.pptx
 *.ppt
+*.docx
+
+# Database scripts (SQL migrations, FDW setup) kept locally only
+inst/sql/
+
+# Public-access descriptor template and its notes, kept locally only. The
+# served descriptor is docs/public-access.json (mirrored from
+# pkgdown/assets/): it stays tracked, the package reads it from GitHub.
+inst/public-access/
+
+# Archived one-shot schema migrations, kept locally only. Not in .Rbuildignore,
+# so a local install still serves them via system.file("migrations", ...).
+inst/migrations/
+
 mail_*.md
 db_diagnostics.txt
 modify_growth_form_traits.R

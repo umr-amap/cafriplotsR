@@ -8,6 +8,9 @@
 ^codecov\.yml$
 ^inst/docs/.*\.pptx$
 ^inst/docs/.*\.ppt$
+\.docx$
+^inst/sql$
+^inst/public-access$
 ^inst/docs/PLAN_SECURITY_REMEDIATION.*$
 ^inst/docs/APD export.*\.txt$
 ^.*_review\.rds$
