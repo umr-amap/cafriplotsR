@@ -126,6 +126,9 @@ inst/public-access/
 # so a local install still serves them via system.file("migrations", ...).
 inst/migrations/
 
+# Email templates (may name correspondents), kept locally only
+inst/email_template_*.md
+
 mail_*.md
 db_diagnostics.txt
 modify_growth_form_traits.R
