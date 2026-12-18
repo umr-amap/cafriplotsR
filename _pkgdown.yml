@@ -201,6 +201,7 @@ reference:
       - add_specimens
       - add_citation
       - add_entry_taxa
+      - add_taxa_from_backbones
       - add_growth_form_taxa
       - add_person_to_db
       - add_method

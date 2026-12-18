@@ -203,7 +203,7 @@ This package implements a **specimen linking system** that creates formal, persi
 
 5. **Data longevity**: Inventory data remains connected to the evolving taxonomic knowledge, ensuring long-term scientific value.
 
-📖 **For detailed instructions on how to link specimens to individuals**, see the vignette: [Linking Herbarium Specimens to Inventory Individuals](vignettes/specimen_linking_workflow.Rmd)
+📖 **For detailed instructions on how to link specimens to individuals**, see the vignette: [Linking Herbarium Specimens to Inventory Individuals](https://umr-amap.github.io/cafriplotsR/articles/specimen_linking_workflow.html)
 
 ## Core Functions
 
@@ -268,11 +268,11 @@ the `check_db_network()` verdict - to the maintainer.
 ## Documentation
 
 - **Function help**: Use `?function_name` for detailed documentation
-- **Changelog**: See [NEWS.md](NEWS.md) for version history and updates
+- **Changelog**: See [NEWS.md](https://umr-amap.github.io/cafriplotsR/news/index.html) for version history and updates
 
 ## Recent Updates
 
-See [NEWS.md](NEWS.md) for the latest changes, including:
+See [NEWS.md](https://umr-amap.github.io/cafriplotsR/news/index.html) for the latest changes, including:
 - Breaking changes and migration guides
 - New features and enhancements
 - Bug fixes and improvements
