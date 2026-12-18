@@ -147,6 +147,15 @@ reference:
       - get_primary_specimen_link
       - get_ref_specimen_ind
 
+  - title: "Phylogeny"
+    desc: "Dated phylogeny linked to the taxonomic backbone"
+    contents:
+      - get_phylo_tree
+      - resolve_phylo_tips
+      - phylo_janssens
+      - phylo_tips
+      - phylo_tree
+
   - title: "Superseded"
     desc: "Kept so that older scripts keep running; use the replacement named in each page."
     contents:
@@ -419,7 +428,6 @@ reference:
       - mod_update_record_ui
       - model_wd_1
       - model_wd_2
-      - phylo_tree
 
   - title: "Internationalization"
     desc: "Translation and multi-language support utilities for Shiny apps"
