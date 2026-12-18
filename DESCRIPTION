@@ -44,6 +44,7 @@ Imports:
     callr,
     RSQLite
 Suggests:
+    ape,
     getPass,
     openxlsx,
     proj4,

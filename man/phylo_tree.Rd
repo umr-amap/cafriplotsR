@@ -11,7 +11,15 @@ An object of class phylo
 data(phylo_tree)
 }
 \description{
-Phylogeny from Janssens et al 2020
+Phylogeny from Janssens et al 2020, with names updated in 2021. Kept only to
+reproduce earlier results: use [get_phylo_tree()] instead.
+}
+\details{
+In this version 81 tips were given the name of another species, because
+their name was confused with a misapplied name or a homonym. For instance
+*Erythrophleum suaveolens* is named *E. lasianthum*, and *Albizia zygia* is
+named *Newtonia devredii*. When two tips ended up with the same name the
+first one was kept, which was not always the right one.
 }
 \examples{
 data(phylo_tree)
