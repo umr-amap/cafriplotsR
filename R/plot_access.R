@@ -398,7 +398,7 @@ plot_access_delete_rights <- function(con, tables = .plot_scope_tables()) {
     DBI::dbGetQuery(con, glue::glue_sql(
       "SELECT id_liste_plots, can_write, can_delete FROM plot_access
         WHERE db_user = {user}
-          AND id_liste_plots = ANY({as.integer(ids)}::integer[])
+          AND id_liste_plots = ANY({.pg_array_literal(as.integer(ids))}::integer[])
         ORDER BY 1", .con = con))
   }
 }
@@ -421,7 +421,7 @@ plot_access_delete_rights <- function(con, tables = .plot_scope_tables()) {
   } else {
     glue::glue_sql("UPDATE plot_access SET can_delete = {value}
                      WHERE db_user = {user}
-                       AND id_liste_plots = ANY({as.integer(ids)}::integer[])
+                       AND id_liste_plots = ANY({.pg_array_literal(as.integer(ids))}::integer[])
                        AND can_delete <> {value}", .con = con)
   }
   n <- DBI::dbExecute(con, sql)
@@ -552,7 +552,7 @@ plot_access_delete_rights <- function(con, tables = .plot_scope_tables()) {
         "DELETE FROM plot_access
           WHERE db_user = {user}
             AND origin = 'admin'
-            AND NOT (id_liste_plots = ANY({ids}::integer[]))", .con = con))
+            AND NOT (id_liste_plots = ANY({.pg_array_literal(ids)}::integer[]))", .con = con))
       if (n_gone > 0) {
         cli::cli_alert_info(
           "plot_access: removed {n_gone} grant{?s} no longer covered by a policy")
@@ -565,7 +565,7 @@ plot_access_delete_rights <- function(con, tables = .plot_scope_tables()) {
        SELECT {user}, p.id_liste_plots, {caps$can_write}, {caps$can_delete},
               'admin', current_user, 'mirrored from define_user_policy()'
          FROM data_liste_plots p
-        WHERE p.id_liste_plots = ANY({ids}::integer[])
+        WHERE p.id_liste_plots = ANY({.pg_array_literal(ids)}::integer[])
        ON CONFLICT (db_user, id_liste_plots) DO UPDATE
           SET can_write  = EXCLUDED.can_write,
               can_delete = EXCLUDED.can_delete
